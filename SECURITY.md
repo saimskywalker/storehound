@@ -6,15 +6,33 @@ Fixes land on the latest minor release only.
 
 | Version | Supported |
 |---|---|
-| 0.2.x | Yes |
+| 1.x | Yes |
 | Older | No |
+
+## What storehound does with your project
+
+- It reads store-facing files inside the project directory, and the Flutter
+  SDK source that sets `flutter.targetSdkVersion`. It does not follow a
+  symbolic link out of the project, and does not read special files or files
+  over 8 MB.
+- It makes no network requests and sends no telemetry.
+  `test/architecture_test.dart` fails if code that opens a connection is
+  added.
+- It writes only the report you ask for with `--output`.
+- Reports contain project-relative paths only. They can quote values from
+  your files, such as a purpose string, because that is what a finding is
+  about.
+- Text and Markdown reports neutralise lines that GitHub Actions would run
+  as workflow commands, and Markdown reports escape mentions, links and
+  images, because a pull request controls the files being quoted.
 
 ## Reporting a vulnerability
 
 `storehound` reads project files such as `Info.plist`, privacy
 manifests and `AndroidManifest.xml`, often in CI. A crafted project file that
-makes it hang, crash in an exploitable way, read outside the project, or
-write somewhere unexpected is a security problem.
+makes it hang, crash, read outside the project, write somewhere unexpected,
+or put private data (an absolute path, an environment variable, a file it
+should not have read) into a report is a security problem.
 
 Please report privately: open this repository's **Security** tab and choose
 **Report a vulnerability**. This creates a private advisory that only you and

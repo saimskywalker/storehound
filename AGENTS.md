@@ -9,17 +9,31 @@ breaks one cannot be merged.
 
 A Dart CLI and library that lints a Flutter project's `Info.plist`, privacy
 manifest, entitlements, ExportOptions and `AndroidManifest.xml` for mistakes
-that get App Store or Google Play builds refused. Rules live in
-`lib/src/rules/` (registered in `all_rules.dart`), the store data they rely on
-in `lib/src/data/`, configuration (`storehound.yaml`) in `lib/src/config.dart`
-and the reporters in `lib/src/report/`.
+that get App Store or Google Play builds refused. The code under `lib/src/`
+is layered; a folder may only import from folders above it in this list:
+
+| Folder | Holds | I/O |
+|---|---|---|
+| `parsing/` | the plist and XML parsers and the values they return | none |
+| `domain/` | `Finding`, `Rule`, `Project` (a read-only snapshot), `PreflightReport` | none |
+| `store_data/` | Apple and Google tables, each citing its source | none |
+| `rules/` | the built-in rules, registered in `all_rules.dart` | none |
+| `config/` | `storehound.yaml` parsing and validation | none |
+| `infrastructure/` | `loadProject` and `resolveConfig`: the only code that reads files | reads |
+| `application/` | `checkProject` and `runPreflight` | through `infrastructure/` |
+| `reporting/` | text, JSON, SARIF, Markdown and GitHub output | none |
+| `cli/` | flags, exit codes, `--output` | reads and writes |
+
+`test/architecture_test.dart` checks the import order, that only
+`infrastructure/` and `cli/` import `dart:io`, and that nothing opens a
+network connection.
 
 Read before you touch:
 
 - a rule: the "Adding a rule" section of CONTRIBUTING.md, `doc/rules.md`,
   and `test/support/fixtures.dart`.
 - a data table: the "Updating a data table" section of CONTRIBUTING.md and
-  the sources cited at the top of each file in `lib/src/data/`.
+  the sources cited at the top of each file in `lib/src/store_data/`.
 - configuration or the CLI: `doc/configuration.md`.
 - the fixture apps: `test/fixtures/README.md`, including how to regenerate
   `test/fixtures/production_app.golden.txt`.
@@ -58,7 +72,7 @@ Stop and ask the person you work for to provide them:
 - **Store data.** Every privacy data type, purpose and required-reason code,
   every SDK data type mapping, every purpose string a plugin needs (from that
   plugin's README) and every Play target API deadline is copied from the
-  public source cited in `lib/src/data/`. Never invent a value, a date or an
+  public source cited in `lib/src/store_data/`. Never invent a value, a date or an
   API level; if you cannot find the source, say so.
 - **Real Xcode, Gradle or device output.** What Xcode writes into
   `project.pbxproj`, what AGP or the NDK does, or what a binary links (for
@@ -72,8 +86,10 @@ Stop and ask the person you work for to provide them:
   Answer the person you work for in their language.
 - Target the minimum SDK in `pubspec.yaml` (Dart 3.8). Do not use language or
   library features newer than that.
-- Rules read files only through `context.project`, and prefer false
-  negatives over false positives; heuristics are `Severity.warning`.
+- Rules read files only through `context.project` and never import
+  `dart:io`; a file a rule needs is loaded in
+  `infrastructure/project_loader.dart` and added to `Project`. Rules prefer
+  false negatives over false positives; heuristics are `Severity.warning`.
 - Public API has doc comments (`public_member_api_docs`). Other comments are
   sparse: only where the code is not self-evident. Do not add comments, doc
   comments or type annotations to code you did not change.
@@ -102,7 +118,7 @@ Stop and ask the person you work for to provide them:
   a false positive until shown otherwise. If a test looks wrong, say so in
   the issue.
 - Never change what users depend on: rule `id`s and `check:<name>` ids,
-  `storehound.yaml` keys (and the legacy `imaji_store_preflight.yaml` name),
+  `storehound.yaml` keys,
   CLI flags, exit codes (0 clean, 1 findings, 2 usage or configuration
   problem), and the JSON and SARIF output.
 - Never bump the version in `pubspec.yaml`, edit a released `CHANGELOG.md`

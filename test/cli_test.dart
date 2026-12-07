@@ -308,15 +308,23 @@ checks:
     expect(result.err, contains('storehound.yaml:3'));
   });
 
-  test('a configuration under the pre-rename name is still read', () {
+  test('a configuration under the pre-rename name stops the run', () {
+    // Ignoring it silently would drop the project's `ignore:` entries.
     final root = writeProject({
-      'imaji_store_preflight.yaml':
-          'rules:\n  bundle-localizations:\n    enabled: false\n',
+      'imaji_store_preflight.yaml': 'fail_on: never\n',
     });
     final result = run([root]);
     expect(result.code, ExitCodes.usage);
+    expect(result.err, contains('no longer read'));
     expect(result.err, contains('rename it to storehound.yaml'));
-    expect(result.err, contains('imaji_store_preflight.yaml:3'));
+  });
+
+  test('the pre-rename name is not read next to storehound.yaml', () {
+    final root = writeProject({
+      'storehound.yaml': 'fail_on: error\n',
+      'imaji_store_preflight.yaml': 'not: [valid\n',
+    });
+    expect(run([root]).code, isNot(ExitCodes.usage));
   });
 
   test('--config points at a configuration elsewhere', () {

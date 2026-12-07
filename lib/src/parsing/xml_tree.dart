@@ -61,9 +61,15 @@ class XmlTreeException implements Exception {
   String toString() => line == null ? message : 'line $line: $message';
 }
 
+/// The deepest element nesting [parseXmlTree] accepts. Real manifests and
+/// property lists stay under 20; the limit keeps code that walks the tree
+/// recursively from running out of stack on a hostile file.
+const maxXmlDepth = 256;
+
 /// Parses [source] into an [XmlNode] tree and returns its root element.
 ///
-/// Throws [XmlTreeException] for input that is not well-formed.
+/// Throws [XmlTreeException] for input that is not well-formed or nests
+/// deeper than [maxXmlDepth].
 XmlNode parseXmlTree(String source) {
   final lineStarts = _lineStarts(source);
   int lineOf(int? offset) => offset == null ? 1 : _lineFor(lineStarts, offset);
@@ -90,7 +96,15 @@ XmlNode parseXmlTree(String source) {
           } else {
             stack.last.children.add(node);
           }
-          if (!event.isSelfClosing) stack.add(node);
+          if (!event.isSelfClosing) {
+            stack.add(node);
+            if (stack.length > maxXmlDepth) {
+              throw XmlTreeException(
+                'elements nest deeper than $maxXmlDepth levels',
+                lineOf(event.start),
+              );
+            }
+          }
         case XmlEndElementEvent():
           stack.removeLast();
         case XmlTextEvent():
@@ -101,6 +115,8 @@ XmlNode parseXmlTree(String source) {
           break;
       }
     }
+  } on XmlTreeException {
+    rethrow;
   } on FormatException catch (e) {
     final offset = e.offset;
     throw XmlTreeException(e.message, offset == null ? null : lineOf(offset));

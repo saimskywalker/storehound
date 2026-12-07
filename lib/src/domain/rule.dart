@@ -91,6 +91,22 @@ abstract class Rule {
 
 /// Helpers for validating option values in [Rule.validateOptions].
 abstract final class OptionChecks {
+  static final _isoDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+  /// [value] as a UTC date when it is exactly `YYYY-MM-DD` and names a real
+  /// day, else `null`. `2026-13-45` is rejected, not rolled over.
+  static DateTime? calendarDate(Object? value) {
+    final match = _isoDate.firstMatch('$value');
+    if (match == null) return null;
+    final [year, month, day] = [
+      for (final i in [1, 2, 3]) int.parse(match.group(i)!),
+    ];
+    final date = DateTime.utc(year, month, day);
+    return date.year == year && date.month == month && date.day == day
+        ? date
+        : null;
+  }
+
   /// Message if [value] is not a list of non-empty strings.
   static String? stringList(String key, Object? value) {
     if (value is List && value.every((v) => v is String && v.isNotEmpty)) {

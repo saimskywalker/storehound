@@ -28,10 +28,7 @@ List<Finding> runMutated(Map<String, String Function(String)> edits) {
     expect(after, isNot(before), reason: 'the edit to $path changed nothing');
     file.writeAsStringSync(after);
   }
-  final config = PreflightConfig.load(
-    p.join(dir.path, configFileName),
-    builtInRules,
-  );
+  final config = loadConfigFile(p.join(dir.path, configFileName), builtInRules);
   return runPreflight(dir.path, config: config, today: fixedToday).findings;
 }
 
@@ -65,7 +62,7 @@ void main() {
   });
 
   test('a run on the fixture takes well under 2 seconds', () {
-    final config = PreflightConfig.load(
+    final config = loadConfigFile(
       p.join(fixture, configFileName),
       builtInRules,
     );

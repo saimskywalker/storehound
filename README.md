@@ -1,102 +1,144 @@
 # storehound
 
-Find the configuration mistakes that get App Store and Google Play builds
-refused, before you upload: one Dart command lints `Info.plist`, the privacy
-manifest, entitlements and `AndroidManifest.xml`, and fails CI on them.
+**Catch the configuration mistakes that get App Store and Google Play builds
+refused, before you upload.**
+
+One Dart command reads your Flutter app's `Info.plist`, privacy manifest,
+entitlements, export options, Gradle scripts and `AndroidManifest.xml`, and
+fails CI when something in them would cost you a review cycle. It does not
+build the app, so it needs no Xcode, no macOS runner and no signing setup,
+and it answers in about a second.
 
 [![pub version](https://img.shields.io/pub/v/storehound.svg)](https://pub.dev/packages/storehound)
 [![pub points](https://img.shields.io/pub/points/storehound)](https://pub.dev/packages/storehound/score)
-[![pub likes](https://img.shields.io/pub/likes/storehound)](https://pub.dev/packages/storehound/score)
 [![CI](https://github.com/saimskywalker/storehound/actions/workflows/ci.yml/badge.svg)](https://github.com/saimskywalker/storehound/actions/workflows/ci.yml)
+[![Dart](https://img.shields.io/badge/dart-%E2%89%A5%203.8-0175C2?logo=dart)](https://dart.dev/get-dart)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/saimskywalker/storehound/blob/main/LICENSE)
 
-![storehound annotations on a workflow run: missing and vague purpose strings, a privacy manifest that contradicts firebase_analytics, an outdated targetSdk](https://raw.githubusercontent.com/saimskywalker/storehound/main/doc/images/annotations.png)
+![iOS](https://img.shields.io/badge/iOS-App%20Store-black?logo=apple)
+![Android](https://img.shields.io/badge/Android-Google%20Play-3DDC84?logo=android&logoColor=white)
+![runs offline](https://img.shields.io/badge/network-none-success)
+![no macOS needed](https://img.shields.io/badge/macOS-not%20needed-lightgrey)
 
-The GitHub Action on [storehound-demo](https://github.com/saimskywalker/storehound-demo/actions), a Flutter app configuration with common mistakes.
+![storehound 1.0 in a terminal: a privacy manifest that contradicts firebase_analytics, missing and vague purpose strings, unjustified background modes, an outdated targetSdk](https://raw.githubusercontent.com/saimskywalker/storehound/main/doc/images/terminal.png)
 
-## Why
+<sub>`storehound --brief` on [storehound-demo](https://github.com/saimskywalker/storehound-demo), a Flutter app with common mistakes.</sub>
 
-- A missing purpose string or a privacy manifest that never reaches the bundle
-  compiles, passes every test, and only shows up as an `ITMS-` email after
-  upload.
-- A vague purpose string or an unjustified background mode costs you a whole
-  review cycle.
-- Play refuses an update below the target API deadline, usually during an
-  urgent fix.
-
-It reads the files you ship and answers in about a second. No Xcode, no macOS
-runner, no build.
+[Install](#install) · [What it checks](#what-it-checks) · [Configuration](#configuration) · [CI](#run-it-in-ci) · [Your data](#your-data) · [Upgrading to 1.0](#upgrading-to-10) · [Contributing](#contributing)
 
 ## Install
 
-```bash
-dart pub global activate storehound
-```
-
-Or pin it per project with `flutter pub add --dev storehound` and
-run `dart run storehound`.
-
-### Coming from imaji_store_preflight
-
-This package was renamed. Replace `imaji_store_preflight` with `storehound` in
-`dev_dependencies` (or `dart pub global activate storehound`), run
-`storehound` instead of `imaji_store_preflight`, and rename
-`imaji_store_preflight.yaml` to `storehound.yaml`. Rules and options are
-unchanged.
-
-## Quick start
+Needs Dart 3.8 or newer (Flutter 3.32 and later). It runs anywhere Dart
+runs; CI tests it on Linux.
 
 ```bash
+dart pub global activate storehound   # or: flutter pub add --dev storehound
 cd my_flutter_app
-storehound
+storehound                            # or: dart run storehound
 ```
 
-If `~/.pub-cache/bin` is not on your `PATH`, run
-`dart pub global run storehound`. Exit code `0` means clean, `1`
-means findings at or above `--fail-on` (default `error`), `2` means a usage or
-configuration problem.
+| Exit code | Meaning |
+|:---:|---|
+| `0` | No finding at or above `--fail-on` (default `error`) |
+| `1` | At least one finding at or above `--fail-on` |
+| `2` | Bad arguments, an invalid `storehound.yaml`, or not a Flutter project |
 
-## Example output
-
-A fresh `flutter create` app gets one warning: no privacy manifest yet. Here
-it is after `flutter pub add image_picker` and a one-line camera purpose
-string (`--brief` drops the why/fix text):
-
-```text
-$ storehound --brief
-privacy-manifest-present — The app target ships a PrivacyInfo.xcprivacy
-  warning  ios/Runner/Info.plist
-    No privacy manifest at ios/Runner/PrivacyInfo.xcprivacy (or the path
-    configured under `paths.privacy_manifest`).
-
-purpose-string-missing — Linked plugins have the purpose strings they need
-  error  ios/Runner/Info.plist
-    `NSPhotoLibraryUsageDescription` is missing, but image_picker needs it.
-  warning  ios/Runner/Info.plist
-    `NSMicrophoneUsageDescription` is missing; image_picker needs it only if you
-    record video (image_picker README, "iOS").
-
-purpose-string-quality — Purpose strings name a feature and give an example, not restate the permission
-  error  ios/Runner/Info.plist:5
-    `NSCameraUsageDescription` only restates the permission; name the feature
-    that uses it and give an example. Current text: "This app needs camera
-    access."
-
-✗ 15 rules checked: 2 errors, 2 warnings, 0 info. Failing: findings at or above `error`.
-```
-
-A key a plugin needs in every app is an error; a key its README asks for
-only when you use one feature, like the microphone for recording video, is a
-warning that names the feature. The exit code is `1`, so CI fails. Without `--brief` each finding also says
+A key that a plugin needs in every app is an error. A key its README asks
+for only for one feature, like the microphone for recording video, is a
+warning that names the feature. Without `--brief`, each finding also says
 why it matters, how to fix it, and links Apple's or Google's documentation.
-`--format json` and `--sarif` give the same findings in machine-readable form.
-`--format markdown` writes them as a summary for `$GITHUB_STEP_SUMMARY` or a
-pull request comment, and `--format github` as pull request annotations.
+
+## What it checks
+
+15 rules, each built on a public Apple or Google source.
+`storehound --explain <rule-id>` prints the reason, the fix, the options and
+the links for one rule, and
+[doc/rules.md](https://github.com/saimskywalker/storehound/blob/main/doc/rules.md) maps each rule to the store message it
+prevents.
+
+**Severity:**
+![error](https://img.shields.io/badge/-error-d73a4a) blocks a release or
+breaks a feature ·
+![warning](https://img.shields.io/badge/-warning-bf8700) probably wrong, or
+a heuristic.
+You can change any rule's severity in `storehound.yaml`.
+
+### ![iOS](https://img.shields.io/badge/iOS-App%20Store-black?logo=apple)
+
+| Rule | Default | Catches |
+|---|:---:|---|
+| `purpose-string-missing` | ![error](https://img.shields.io/badge/-error-d73a4a) | ITMS-90683 "Missing purpose string" for plugins like `image_picker`, `camera`, `geolocator` |
+| `purpose-string-quality` | ![error](https://img.shields.io/badge/-error-d73a4a) | Guideline 5.1.1(ii): a purpose string that only restates the permission |
+| `privacy-manifest-present` | ![warning](https://img.shields.io/badge/-warning-bf8700) | ITMS-91053: no `PrivacyInfo.xcprivacy`, or one missing from Copy Bundle Resources |
+| `privacy-manifest-values` | ![error](https://img.shields.io/badge/-error-d73a4a) | Data types, purposes and reason codes that are not Apple's exact values |
+| `privacy-manifest-tracking` | ![error](https://img.shields.io/badge/-error-d73a4a) | `NSPrivacyTracking` contradicting the entries or tracking domains |
+| `privacy-manifest-sdk-data` | ![error](https://img.shields.io/badge/-error-d73a4a) | "Collects nothing" while Firebase, AdMob, Sentry or another known SDK is linked |
+| `tracking-usage-description` | ![error](https://img.shields.io/badge/-error-d73a4a) | "Add for Review" refused over `NSUserTrackingUsageDescription` vs declared tracking |
+| `background-modes-justified` | ![error](https://img.shields.io/badge/-error-d73a4a) | Guideline 2.5.4: background modes with no feature behind them |
+| `push-entitlement` | ![warning](https://img.shields.io/badge/-warning-bf8700) | A push SDK linked without `aps-environment`, so notifications never arrive |
+| `export-options-build-number` | ![error](https://img.shields.io/badge/-error-d73a4a) | Xcode silently bumping `CFBundleVersion` at export |
+| `bundle-localizations` | ![warning](https://img.shields.io/badge/-warning-bf8700) | `CFBundleLocalizations` out of sync with your ARB locales |
+
+### ![Android](https://img.shields.io/badge/Android-Google%20Play-3DDC84?logo=android&logoColor=white)
+
+| Rule | Default | Catches |
+|---|:---:|---|
+| `android-target-sdk` | ![error](https://img.shields.io/badge/-error-d73a4a) | `targetSdk` below Google Play's current deadline |
+| `android-16kb-page-size` | ![warning](https://img.shields.io/badge/-warning-bf8700) | A build toolchain without 16 KB page-size support |
+| `android-picker-queries` | ![error](https://img.shields.io/badge/-error-d73a4a) | `file_picker` without an `OPEN_DOCUMENT` `<queries>` entry |
+
+### Both
+
+| Rule | Default | Catches |
+|---|:---:|---|
+| `unreadable-file` | ![error](https://img.shields.io/badge/-error-d73a4a) | A config file that does not parse, so the other rules would silently pass |
+
+It reads configuration files only. It does not see your binary, your store
+listing or how the app behaves, so a clean run means "none of these known
+mistakes", not "approved" ([FAQ](https://github.com/saimskywalker/storehound/blob/main/doc/faq.md)).
+
+**Is it noisy?** It should not be. CI runs it with `--fail-on info` on
+[a production-shaped fixture](https://github.com/saimskywalker/storehound/tree/main/test/fixtures/production_app)
+(two flavors, SwiftPM only, AGP 9, a large commented `Info.plist`) and
+expects no findings at all. If it flags something on your app that is not a
+real problem, please [open an issue](https://github.com/saimskywalker/storehound/issues/new/choose)
+with an anonymised copy of the lines involved.
+
+## Configuration
+
+Optional. Put `storehound.yaml` next to `pubspec.yaml`. Turning a rule off
+or ignoring a finding needs a written reason, and an `ignore` entry that no
+longer matches anything is reported:
+
+```yaml
+fail_on: error            # error (default), warning, info or never
+
+rules:
+  bundle-localizations:
+    enabled: false
+    reason: English-only app; app_en.arb is the only ARB file.
+  push-entitlement:
+    severity: error
+
+ignore:
+  - rule: purpose-string-quality
+    path: ios/Runner/Info.plist
+    match: NSLocationWhenInUseUsageDescription
+    reason: Wording approved by App Review in build 412.
+
+checks:                   # your own pins, reported as check:<name>
+  no-backup:
+    file: android_manifest
+    element: application
+    attribute: android:allowBackup
+    equals: "false"
+    reason: Tokens live in shared preferences.
+```
+
+The [configuration reference](https://github.com/saimskywalker/storehound/blob/main/doc/configuration.md) covers every key,
+rule options, custom paths and the check operators.
 
 ## Run it in CI
-
-This job fails the build on errors, shows each finding as an annotation on
-the pull request and writes a job summary:
 
 ```yaml
 name: Store preflight
@@ -111,108 +153,168 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: saimskywalker/storehound@v0
+      - uses: saimskywalker/storehound@v1
 ```
 
-No macOS runner needed. The JSON report is uploaded as the `storehound-report`
-artifact. With `sarif: true` and `security-events: write` the findings also go
-to code scanning (a public repository or GitHub Advanced Security).
-[More on CI](https://github.com/saimskywalker/storehound/blob/main/doc/github-actions.md):
-inputs, permissions, a pull request comment, and how `android-target-sdk`
-behaves on a Dart-only runner.
+The job fails on errors, annotates the pull request, writes a job summary
+and uploads the JSON report as the `storehound-report` artifact. With
+`sarif: true` and `security-events: write`, findings also go to code
+scanning. [doc/github-actions.md](https://github.com/saimskywalker/storehound/blob/main/doc/github-actions.md) has the inputs,
+a pull request comment and monorepo setups.
 
-### pre-commit
+![The same findings as pull request annotations](https://raw.githubusercontent.com/saimskywalker/storehound/main/doc/images/annotations.png)
 
-With storehound on your `PATH` (`dart pub global activate storehound`), add
-this to `.pre-commit-config.yaml`; it runs when a store-facing file changes:
+Any other CI can call the command:
+
+```bash
+storehound --project apps/my_app --format json --output storehound.json
+```
+
+<details><summary>pre-commit hook</summary>
+
+With storehound on your `PATH`, add this to `.pre-commit-config.yaml`. It
+runs when a store-facing file changes:
 
 ```yaml
 repos:
   - repo: https://github.com/saimskywalker/storehound
-    rev: v0.2.2
+    rev: v1.0.0
     hooks:
       - id: storehound
         # entry: dart run storehound   # when it is a dev dependency
 ```
 
-## What it checks
+</details>
 
-| Rule | Catches |
+| `--format` | For |
 |---|---|
-| `purpose-string-missing` | ITMS-90683 "Missing purpose string" for plugins like `image_picker`, `camera`, `geolocator` |
-| `purpose-string-quality` | Guideline 5.1.1(ii): a purpose string that only restates the permission |
-| `privacy-manifest-present` | ITMS-91053: no `PrivacyInfo.xcprivacy`, or one missing from Copy Bundle Resources |
-| `privacy-manifest-values` | Data types, purposes and reason codes that are not Apple's exact values |
-| `privacy-manifest-tracking` | `NSPrivacyTracking` contradicting the entries or tracking domains |
-| `privacy-manifest-sdk-data` | "Collects nothing" while Firebase, AdMob, Sentry or another known SDK is linked |
-| `tracking-usage-description` | "Add for Review" refused over `NSUserTrackingUsageDescription` vs declared tracking |
-| `background-modes-justified` | Guideline 2.5.4: background modes with no feature behind them |
-| `push-entitlement` | Push SDK linked without `aps-environment`, so notifications never arrive |
-| `export-options-build-number` | Xcode silently bumping `CFBundleVersion` at export |
-| `bundle-localizations` | `CFBundleLocalizations` out of sync with your ARB locales |
-| `android-target-sdk` | `targetSdk` below Google Play's current deadline |
-| `android-16kb-page-size` | A build toolchain without 16 KB page-size support |
-| `android-picker-queries` | `file_picker` without an `OPEN_DOCUMENT` `<queries>` entry |
-| `unreadable-file` | A config file that does not parse, so rules would silently pass |
+| `text` (default) | A terminal. `--brief` drops the why/fix text. |
+| `json` | Scripts. Stable schema, `schemaVersion: 1`. |
+| `sarif` | GitHub code scanning and other SARIF viewers. |
+| `markdown` | `$GITHUB_STEP_SUMMARY` or a [pull request comment](https://github.com/saimskywalker/storehound/blob/main/doc/pr-comment.md). |
+| `github` | Annotations on the pull request diff. |
 
-`storehound --explain <rule-id>` prints the full why, fix, options
-and documentation links for one rule.
+## Your data
 
-### Your own checks
+storehound is safe to run on a private codebase and on pull requests from
+people you do not know:
 
-Pins only your app cares about go under `checks:` in `storehound.yaml`, each
-with a reason, and are reported like any rule as `check:<name>`:
+- **Offline.** No network requests, no telemetry, no update check. A test
+  fails the build if code that opens a connection is added.
+- **Reads only inside the project**, plus the Flutter SDK source that sets
+  `flutter.targetSdkVersion`. It does not follow a symbolic link out of the
+  project, and `paths:` cannot point outside it. It writes only the
+  `--output` file.
+- **No private paths in reports.** Locations are project-relative; no home
+  directory, user name or environment variable.
+- **Quoted text cannot steer CI.** A finding can quote a purpose string, so
+  lines that GitHub Actions would run as commands are broken up, and
+  Markdown output escapes mentions, links and images. Still, look at a
+  report before you post it somewhere public.
 
-```yaml
-checks:
-  no-backup:
-    file: android_manifest
-    element: application
-    attribute: android:allowBackup
-    equals: "false"
-    reason: "Tokens live in shared preferences."
+Report a leak privately, as [SECURITY.md](https://github.com/saimskywalker/storehound/blob/main/SECURITY.md) describes.
+
+## Use it as a library
+
+```dart
+import 'package:storehound/storehound.dart';
+
+void main() => print(renderText(runPreflight('path/to/flutter_app')));
 ```
 
-They work on `Info.plist` keys and `AndroidManifest.xml` attributes; see
-[Project checks](https://github.com/saimskywalker/storehound/blob/main/doc/configuration.md#project-checks)
-for the operators.
+`runPreflight` is `loadProject` (reads files) followed by `checkProject`
+(no I/O), so custom rules can be tested on a `Project` built in memory. See
+[library use](https://github.com/saimskywalker/storehound/blob/main/doc/configuration.md#use-it-as-a-library) and the
+[API docs](https://pub.dev/documentation/storehound/latest/).
 
-## Is it noisy on a real app?
+## Upgrading to 1.0
 
-It should not be. CI runs it with `--fail-on info` on
-[a production-shaped fixture](https://github.com/saimskywalker/storehound/tree/main/test/fixtures/production_app)
-(two flavors, SwiftPM only, AGP 9, separate Debug and Release entitlements,
-a large commented `Info.plist`) and expects no findings at all, and the
-tests change one thing at a time in it to check that each mistake is still
-caught. If it reports something on your app that is not a real problem,
-please open an issue with an anonymised copy of the lines involved.
+Rules, flags and `storehound.yaml` keys are unchanged. What changed:
 
-## Documentation
+- Rename `imaji_store_preflight.yaml` to `storehound.yaml`; the old name now
+  stops the run with exit code `2` instead of being read. The
+  `imaji_store_preflight` command is gone.
+- The Action is `saimskywalker/storehound@v1`.
+- `paths:` must stay inside the project, and a path that does not exist is
+  reported instead of silently skipping rules.
+- JSON `projectRoot` is relative (`.` or `apps/my_app`).
+- Library: `Project.load` → `loadProject`, `PreflightConfig.load` →
+  `loadConfigFile` or `resolveConfig`.
 
-- [Rules and the store messages they prevent](https://github.com/saimskywalker/storehound/blob/main/doc/rules.md), including planned rules
-- [Command line, configuration and library use](https://github.com/saimskywalker/storehound/blob/main/doc/configuration.md)
-- [GitHub Actions](https://github.com/saimskywalker/storehound/blob/main/doc/github-actions.md) and [a pull request comment](https://github.com/saimskywalker/storehound/blob/main/doc/pr-comment.md)
-- [FAQ, limitations and comparisons](https://github.com/saimskywalker/storehound/blob/main/doc/faq.md)
-- [pub.dev page](https://pub.dev/packages/storehound) and [API docs](https://pub.dev/documentation/storehound/latest/)
-- [CHANGELOG](https://github.com/saimskywalker/storehound/blob/main/CHANGELOG.md) and [issues](https://github.com/saimskywalker/storehound/issues)
+Details in the [CHANGELOG](https://github.com/saimskywalker/storehound/blob/main/CHANGELOG.md#100).
 
 ## Contributing
 
-The most useful contributions are a rejection you hit that no rule catches
-(open an issue with the anonymised reviewer wording or `ITMS-` code and the
-public Apple or Google documentation) and corrections to the data tables.
+Contributions are welcome, from a one-line docs fix to a new rule. You do not
+need to know App Store or Play review well to start: the issues below spell
+out what to change, where, and how to tell you are done.
+
+[![good first issue](https://img.shields.io/github/issues/saimskywalker/storehound/good%20first%20issue?label=good%20first%20issue&color=7057ff)](https://github.com/saimskywalker/storehound/issues?q=is%3Aopen+label%3A%22good+first+issue%22+label%3Aaccepted)
+[![help wanted](https://img.shields.io/github/issues/saimskywalker/storehound/help%20wanted?label=help%20wanted&color=008672)](https://github.com/saimskywalker/storehound/issues?q=is%3Aopen+label%3A%22help+wanted%22+label%3Aaccepted)
+[![documentation](https://img.shields.io/github/issues/saimskywalker/storehound/documentation?label=documentation&color=0075ca)](https://github.com/saimskywalker/storehound/issues?q=is%3Aopen+label%3Adocumentation+label%3Aaccepted)
+
+### Pick something
+
+| Label | What it means |
+|---|---|
+| `good first issue` | Small and self-contained. The issue lists the files to touch and a "Done when" checklist. |
+| `help wanted` | Bigger, or needs some Apple or Google background. Ask in the issue if anything is unclear. |
+| `documentation` | Docs, examples and FAQ answers. No Dart needed for most of them. |
+| `accepted` | Ready to work on. Only issues with this label can be closed by a pull request. |
+
+Comment on the issue before you start, so two people do not do the same
+work. No issue fits? The two things that help most are:
+
+- **A rejection no rule catches.** Open an issue with the `ITMS-` code or the
+  anonymised reviewer wording, and the public Apple or Google page behind it.
+- **A wrong or missing value in a data table**: privacy types and reasons,
+  the SDK to data type map, Play's target API deadlines. Link the source.
+
+### Make the change
+
+```bash
+git clone https://github.com/<you>/storehound && cd storehound
+dart pub get
+dart run storehound --project test/fixtures/rejected_app   # see it work
+dart format . && dart analyze --fatal-infos && dart test   # before a PR
+```
+
+### What a pull request needs
+
+The `PR rules` check enforces the first three:
+
+- **`Closes #N`** pointing at an `accepted` issue, and one issue per pull
+  request.
+- **A test** for every change under `lib/` or `bin/`. A bug fix comes with a
+  test that fails without it.
+- **At most 400 changed lines**, and no `// ignore:` or other suppressions.
+- **Sources, not memory.** Rules and data come from public Apple or Google
+  pages, and fixtures are invented (`com.example.*`, `example.com`).
+- **AI use is fine.** Say which tool and model in the template's "AI use"
+  section, write the description yourself, and make sure you understand
+  every line you submit.
+
 [CONTRIBUTING.md](https://github.com/saimskywalker/storehound/blob/main/CONTRIBUTING.md)
-explains how to add a rule; issues labelled
-[good first issue](https://github.com/saimskywalker/storehound/labels/good%20first%20issue)
-are a good place to start. Questions and ideas that are not bugs go to
+walks through adding a rule step by step, and
+[AGENTS.md](https://github.com/saimskywalker/storehound/blob/main/AGENTS.md)
+is the brief to give a coding agent.
+
+### What you can expect
+
+A reply on new issues and pull requests within 3 days, and a review within
+7 days of the checks going green. If that slips, a comment pinging the
+maintainer is welcome.
+
+Questions and ideas that are not bugs go to
 [Discussions](https://github.com/saimskywalker/storehound/discussions).
+Please follow the
+[code of conduct](https://github.com/saimskywalker/storehound/blob/main/CODE_OF_CONDUCT.md).
 
 ## Trademarks
 
 Apple, App Store, iOS and Xcode are trademarks of Apple Inc. Google Play and
-Android are trademarks of Google LLC. This project is independent and is not
-affiliated with, sponsored by or endorsed by Apple or Google; the names are
-used only to say which store rules a check is about.
+Android are trademarks of Google LLC. This project is not affiliated with or
+endorsed by either; the names only say which store rules a check is about.
 
 ## License
 

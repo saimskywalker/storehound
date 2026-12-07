@@ -1,6 +1,6 @@
-import 'package:storehound/src/data/linked_api_references.dart';
-import 'package:storehound/src/data/plugin_requirements.dart';
 import 'package:storehound/src/rules/purpose_strings.dart';
+import 'package:storehound/src/store_data/linked_api_references.dart';
+import 'package:storehound/src/store_data/plugin_requirements.dart';
 import 'package:storehound/storehound.dart';
 import 'package:test/test.dart';
 

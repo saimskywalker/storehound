@@ -1,7 +1,7 @@
-import '../finding.dart';
-import '../plist.dart';
-import '../rule.dart';
-import '../xml_tree.dart';
+import '../domain/finding.dart';
+import '../domain/rule.dart';
+import '../parsing/plist.dart';
+import '../parsing/xml_tree.dart';
 
 /// The prefix of every project check's rule id, e.g. `check:no-backup`.
 ///

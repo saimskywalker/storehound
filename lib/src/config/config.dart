@@ -1,18 +1,18 @@
-import 'dart:io';
-
 import 'package:yaml/yaml.dart';
 
-import 'finding.dart';
-import 'project.dart';
-import 'rule.dart';
-import 'rules/project_checks.dart';
+import '../domain/finding.dart';
+import '../domain/project.dart';
+import '../domain/rule.dart';
+import '../domain/suppression.dart';
+import '../rules/project_checks.dart';
 
 /// The configuration file name looked up in the project root.
 const configFileName = 'storehound.yaml';
 
 /// The configuration file name used before the package was renamed to
-/// storehound (it was imaji_store_preflight). Read when [configFileName] is
-/// absent.
+/// storehound (it was imaji_store_preflight). It is no longer read; when it
+/// is the only configuration file, the run stops with a usage error so its
+/// `ignore:` entries are not dropped silently.
 const legacyConfigFileName = 'imaji_store_preflight.yaml';
 
 /// Thrown for a configuration file that is malformed or breaks a policy
@@ -60,52 +60,6 @@ class RuleConfig {
   final Map<String, Object?> options;
 }
 
-/// A suppression of specific findings.
-class IgnoreEntry {
-  /// Creates an ignore entry.
-  const IgnoreEntry({
-    required this.rule,
-    required this.reason,
-    this.path,
-    this.match,
-  });
-
-  /// The rule whose findings are suppressed.
-  final String rule;
-
-  /// Why. Required, and shown in every report that lists the suppression.
-  final String reason;
-
-  /// Only findings in this project-relative path (exact, or a directory
-  /// prefix ending in `/`).
-  final String? path;
-
-  /// Only findings whose message contains this text.
-  final String? match;
-
-  /// Whether this entry suppresses [finding].
-  bool matches(Finding finding) {
-    if (finding.ruleId != rule) return false;
-    final path = this.path;
-    if (path != null) {
-      final actual = finding.path;
-      if (actual == null) return false;
-      if (path.endsWith('/') ? !actual.startsWith(path) : actual != path) {
-        return false;
-      }
-    }
-    final match = this.match;
-    return match == null || finding.message.contains(match);
-  }
-
-  /// A short description used in reports, e.g. `rule @ path ~ "text"`.
-  String describe() => [
-    rule,
-    if (path != null) '@ $path',
-    if (match != null) '~ "$match"',
-  ].join(' ');
-}
-
 /// The whole configuration.
 class PreflightConfig {
   /// Creates a configuration; the defaults equal having no file at all.
@@ -140,14 +94,15 @@ class PreflightConfig {
   /// The configuration for rule [id] (defaults when not configured).
   RuleConfig forRule(String id) => rules[id] ?? const RuleConfig();
 
-  /// Loads [path], validating it against [knownRules].
-  static PreflightConfig load(String path, List<Rule> knownRules) {
-    final file = File(path);
-    if (!file.existsSync()) {
-      throw ConfigException('configuration file not found', path: path);
-    }
-    return parse(file.readAsStringSync(), knownRules, source: path);
-  }
+  /// A copy with a different [failOn]; `null` means never fail.
+  PreflightConfig withFailOn(Severity? failOn) => PreflightConfig(
+    rules: rules,
+    ignores: ignores,
+    failOn: failOn,
+    paths: paths,
+    checkRules: checkRules,
+    source: source,
+  );
 
   /// Parses configuration [text], validating it against [knownRules].
   static PreflightConfig parse(
@@ -273,15 +228,43 @@ class _Parser {
       'app_gradle',
       'arb_dir',
     }, '`paths`');
+    String? one(String key) {
+      final value = optString(paths, key);
+      if (value != null) _checkInside(value, key, nodeOf(paths, key));
+      return value;
+    }
+
+    List<String>? many(String key) {
+      final values = optStringList(paths, key);
+      for (final value in values ?? const <String>[]) {
+        _checkInside(value, key, nodeOf(paths, key));
+      }
+      return values;
+    }
+
     return ProjectPaths(
-      infoPlist: optString(paths, 'info_plist'),
-      privacyManifest: optString(paths, 'privacy_manifest'),
-      entitlements: optStringList(paths, 'entitlements'),
-      exportOptions: optStringList(paths, 'export_options'),
-      androidManifest: optString(paths, 'android_manifest'),
-      appGradle: optString(paths, 'app_gradle'),
-      arbDir: optString(paths, 'arb_dir'),
+      infoPlist: one('info_plist'),
+      privacyManifest: one('privacy_manifest'),
+      entitlements: many('entitlements'),
+      exportOptions: many('export_options'),
+      androidManifest: one('android_manifest'),
+      appGradle: one('app_gradle'),
+      arbDir: one('arb_dir'),
     );
+  }
+
+  /// Fails unless [value] is a `/`-separated path that stays inside the
+  /// project: storehound never reads files outside the project root.
+  void _checkInside(String value, String key, YamlNode? node) {
+    final absolute =
+        value.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(value);
+    if (absolute || value.contains(r'\') || value.split('/').contains('..')) {
+      fail(
+        '`paths.$key` must be relative to the project root, use `/`, and '
+        'stay inside the project (got "$value")',
+        node,
+      );
+    }
   }
 
   Map<String, RuleConfig> _rules(YamlMap doc) {
@@ -343,7 +326,8 @@ class _Parser {
       }
       final options = <String, Object?>{
         for (final key in rule.optionKeys)
-          if (valueNode.containsKey(key)) key: _plain(valueNode[key]),
+          if (valueNode.containsKey(key))
+            key: _plain(valueNode[key], nodeOf(valueNode, key)),
       };
       if (options.isNotEmpty) {
         final error = rule.validateOptions(options);
@@ -608,11 +592,32 @@ class _Parser {
     }
   }
 
+  /// The most values one rule option may expand to. YAML aliases can make a
+  /// few lines expand to billions of values; no real option comes close.
+  static const _maxOptionValues = 10000;
+
   /// Converts YAML collections into plain Dart ones so rules never depend on
-  /// `package:yaml` types.
-  static Object? _plain(Object? value) => switch (value) {
-    final YamlMap m => {for (final e in m.entries) '${e.key}': _plain(e.value)},
-    final YamlList l => [for (final v in l) _plain(v)],
-    _ => value,
-  };
+  /// `package:yaml` types. Fails when aliases expand the value past
+  /// [_maxOptionValues].
+  Object? _plain(Object? value, YamlNode? node) {
+    var budget = _maxOptionValues;
+    Object? convert(Object? v) {
+      if (--budget < 0) {
+        fail(
+          'this option expands to more than $_maxOptionValues values '
+          '(check for YAML aliases)',
+          node,
+        );
+      }
+      return switch (v) {
+        final YamlMap m => {
+          for (final e in m.entries) '${e.key}': convert(e.value),
+        },
+        final YamlList l => [for (final item in l) convert(item)],
+        _ => v,
+      };
+    }
+
+    return convert(value);
+  }
 }

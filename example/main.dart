@@ -1,4 +1,4 @@
-// Runs the preflight checks on a Flutter project and prints the report.
+// Runs the store checks on a Flutter project and prints the report.
 //
 //   dart run example/main.dart path/to/flutter_app
 import 'dart:io';
@@ -7,15 +7,19 @@ import 'package:storehound/storehound.dart';
 
 void main(List<String> args) {
   final root = args.isEmpty ? '.' : args.first;
-  final configFile = File('$root/$configFileName');
-  final config = configFile.existsSync()
-      ? PreflightConfig.load(configFile.path, builtInRules)
-      : const PreflightConfig();
+
+  // storehound.yaml in the project root, or the defaults when there is none.
+  final config = resolveConfig(
+    explicit: null,
+    cwd: Directory.current.path,
+    root: root,
+    knownRules: builtInRules,
+  );
 
   final report = runPreflight(root, config: config);
   stdout.write(renderText(report));
 
-  // Or consume findings directly:
+  // Or work with the findings directly:
   for (final finding in report.findings) {
     if (finding.severity == Severity.error) {
       stderr.writeln('${finding.ruleId} at ${finding.location}');
