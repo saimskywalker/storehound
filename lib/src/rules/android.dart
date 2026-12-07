@@ -1,11 +1,7 @@
-import 'dart:io';
-
-import 'package:path/path.dart' as p;
-
-import '../data/play_target_sdk.dart';
-import '../finding.dart';
-import '../project.dart';
-import '../rule.dart';
+import '../domain/finding.dart';
+import '../domain/project.dart';
+import '../domain/rule.dart';
+import '../store_data/play_target_sdk.dart';
 
 /// The app declares the `<queries>` its file picker resolves against.
 class AndroidPickerQueriesRule extends Rule {
@@ -181,9 +177,12 @@ ResolvedTargetSdk resolveTargetSdk(Project project) {
   final code = _gradleCode(gradle.text);
   final literal = _literalTarget.firstMatch(code);
   if (literal != null) {
+    final value = int.tryParse(literal.group(1)!);
     return ResolvedTargetSdk(
-      int.parse(literal.group(1)!),
-      gradle.path,
+      value,
+      value == null
+          ? '${gradle.path} declares a targetSdk too large to be an API level'
+          : gradle.path,
       path: gradle.path,
       line: gradle.lineOf(literal),
     );
@@ -197,23 +196,19 @@ ResolvedTargetSdk resolveTargetSdk(Project project) {
     );
   }
   final line = gradle.lineOf(viaFlutter);
-  final root = project.flutterRoot;
-  if (root != null) {
-    for (final candidate in const [
-      'packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt',
-      'packages/flutter_tools/gradle/src/main/groovy/flutter.groovy',
-    ]) {
-      final file = File(p.join(root, candidate));
-      if (!file.existsSync()) continue;
-      final match = _flutterDefault.firstMatch(file.readAsStringSync());
-      if (match != null) {
-        return ResolvedTargetSdk(
-          int.parse(match.group(1)!),
-          'flutter.targetSdkVersion from the Flutter SDK at $root',
-          path: gradle.path,
-          line: line,
-        );
-      }
+  for (final defaults in project.flutterGradleDefaults) {
+    final value = int.tryParse(
+      _flutterDefault.firstMatch(defaults.text)?.group(1) ?? '',
+    );
+    if (value != null) {
+      // The SDK path is left out on purpose: it would put the user's home
+      // directory into reports that end up in CI artifacts and PR comments.
+      return ResolvedTargetSdk(
+        value,
+        'flutter.targetSdkVersion from the Flutter SDK',
+        path: gradle.path,
+        line: line,
+      );
     }
   }
   return ResolvedTargetSdk(
@@ -286,7 +281,7 @@ class AndroidTargetSdkRule extends Rule {
         if (row is! Map ||
             row['api'] is! int ||
             row['from'] == null ||
-            DateTime.tryParse('${row['from']}') == null) {
+            OptionChecks.calendarDate(row['from']) == null) {
           return 'each `deadlines` entry needs `api` (integer) and `from` '
               '(YYYY-MM-DD)';
         }
@@ -302,7 +297,7 @@ class AndroidTargetSdkRule extends Rule {
         in (options['deadlines'] as List? ?? const [])
             .cast<Map<Object?, Object?>>()) {
       final api = row['api'] as int;
-      final from = DateTime.parse('${row['from']}');
+      final from = OptionChecks.calendarDate(row['from'])!;
       byApi[api] = TargetSdkDeadline(
         api,
         DateTime.utc(from.year, from.month, from.day),
@@ -478,7 +473,7 @@ class Android16KbPageSizeRule extends Rule {
     }
     final ndk = _ndk.firstMatch(appCode);
     if (ndk != null &&
-        int.parse(ndk.group(1)!) < 28 &&
+        (int.tryParse(ndk.group(1)!) ?? 28) < 28 &&
         appCode.contains('externalNativeBuild')) {
       yield finding(
         'NDK ${ndk.group(1)} does not produce 16 KB-aligned libraries by '

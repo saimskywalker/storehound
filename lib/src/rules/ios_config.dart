@@ -1,10 +1,10 @@
 import 'package:path/path.dart' as p;
 
-import '../data/apple_privacy.dart';
-import '../data/plugin_requirements.dart';
-import '../finding.dart';
-import '../project.dart';
-import '../rule.dart';
+import '../domain/finding.dart';
+import '../domain/project.dart';
+import '../domain/rule.dart';
+import '../store_data/apple_privacy.dart';
+import '../store_data/plugin_requirements.dart';
 
 /// Every `UIBackgroundModes` entry has a feature a reviewer can find.
 class BackgroundModesRule extends Rule {

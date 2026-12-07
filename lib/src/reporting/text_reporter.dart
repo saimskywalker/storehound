@@ -1,6 +1,6 @@
-import '../engine.dart';
-import '../finding.dart';
-import '../rule.dart';
+import '../domain/finding.dart';
+import '../domain/report.dart';
+import '../domain/rule.dart';
 import 'paths.dart';
 
 /// Renders a report for people: findings grouped by rule, each group followed
@@ -91,7 +91,7 @@ String renderText(
   } else {
     out.writeln(summary);
   }
-  return out.toString();
+  return neutraliseWorkflowCommands(out.toString());
 }
 
 /// [n] followed by [word], with an `s` unless [n] is 1.
@@ -173,7 +173,7 @@ String renderRuleList(
     'Run `--explain <rule-id>` for why a rule exists and how to fix '
     'its findings.',
   );
-  return out.toString();
+  return neutraliseWorkflowCommands(out.toString());
 }
 
 /// Renders `--explain <id>` output.
@@ -206,5 +206,5 @@ String renderExplain(Rule rule) {
       out.writeln('  $d');
     }
   }
-  return out.toString().trimRight();
+  return neutraliseWorkflowCommands(out.toString().trimRight());
 }

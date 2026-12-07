@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: saimskywalker/storehound@v0
+      - uses: saimskywalker/storehound@v1
         with:
           project: .           # Flutter project root
           fail-on: error       # default: storehound.yaml, else error
@@ -58,7 +58,7 @@ With the same `permissions:` as above:
         with:
           persist-credentials: false
       - uses: dart-lang/setup-dart@v1
-      - run: dart pub global activate storehound '^0.2.2'
+      - run: dart pub global activate storehound '^1.0.0'
       - run: dart pub global run storehound --sarif --output preflight.sarif
       - uses: github/codeql-action/upload-sarif@v4
         if: always()           # upload even when the check fails the job

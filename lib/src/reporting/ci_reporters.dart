@@ -1,7 +1,7 @@
 import 'dart:math';
 
-import '../engine.dart';
-import '../finding.dart';
+import '../domain/finding.dart';
+import '../domain/report.dart';
 import '../version.dart';
 import 'paths.dart';
 import 'text_reporter.dart';
@@ -28,10 +28,19 @@ Map<Severity, int> _annotated(PreflightReport report) {
 int _leftOut(PreflightReport report) =>
     report.findings.length - _annotated(report).values.reduce((a, b) => a + b);
 
-// GitHub drops `<tag>` outside code spans as HTML; indented lines are code.
+// Outside code spans, GitHub would read `<tag>` as HTML, `[text](url)` and
+// `![alt](url)` as links and images, and `@name` as a mention that notifies
+// someone. Finding messages quote the project's files, which a pull request
+// controls, so all of these are escaped. Indented lines are code.
 String _escape(String line) => [
   for (final (i, part) in line.split('`').indexed)
-    i.isEven ? part.replaceAll('<', r'\<') : part,
+    i.isEven
+        ? part
+              .replaceAll('<', r'\<')
+              .replaceAll('[', r'\[')
+              .replaceAll('!', r'\!')
+              .replaceAll('@', '@\u200b')
+        : part,
 ].join('`');
 
 String _markdown(String text) {
@@ -50,7 +59,10 @@ String _markdown(String text) {
 /// Renders the report as GitHub-flavoured Markdown for a job summary
 /// (`$GITHUB_STEP_SUMMARY`) or a pull request comment: a status heading, the
 /// first 50 findings by severity, and why and how to fix each rule found.
-String renderMarkdown(PreflightReport report, {String pathPrefix = ''}) {
+String renderMarkdown(PreflightReport report, {String pathPrefix = ''}) =>
+    neutraliseWorkflowCommands(_renderMarkdown(report, pathPrefix));
+
+String _renderMarkdown(PreflightReport report, String pathPrefix) {
   final out = StringBuffer();
   final checked = [
     '${plural(report.rules.length, 'rule')} checked',

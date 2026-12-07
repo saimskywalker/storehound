@@ -196,14 +196,33 @@ The privacy manifest and entitlements are not supported yet.
 ## Use it as a library
 
 ```dart
+import 'dart:io';
+
 import 'package:storehound/storehound.dart';
 
 void main() {
-  final report = runPreflight('path/to/flutter_app');
+  final config = resolveConfig(
+    explicit: null, // or a path, like --config
+    cwd: Directory.current.path,
+    root: 'path/to/flutter_app',
+    knownRules: builtInRules,
+  );
+  final report = runPreflight('path/to/flutter_app', config: config);
   print(renderText(report));
 }
 ```
 
-`renderJson` (stable schema, `schemaVersion: 1`) and `renderSarif` are exported
-too, and `Rule` is the extension point; see [CONTRIBUTING.md](https://github.com/saimskywalker/storehound/blob/main/CONTRIBUTING.md).
+The library has the same layers as the source tree:
 
+| Layer | Entry points | Does I/O |
+|---|---|---|
+| Load | `resolveConfig`, `loadConfigFile`, `loadProject` | reads files |
+| Check | `checkProject` (a `Project` snapshot in, a `PreflightReport` out) | no |
+| Report | `renderText`, `renderJson`, `renderSarif`, `renderMarkdown`, `renderGithub` | no |
+
+`runPreflight` is `loadProject` followed by `checkProject`. Build a `Project`
+yourself to check a project that is not on disk, or to test a rule without
+fixture files.
+
+`renderJson` has a stable schema (`schemaVersion: 1`). `Rule` is the
+extension point; see [CONTRIBUTING.md](https://github.com/saimskywalker/storehound/blob/main/CONTRIBUTING.md).

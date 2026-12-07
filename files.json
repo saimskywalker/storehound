@@ -1,0 +1,1 @@
+[{"filename":"test/stubs/::error title=Fake::x","patch":"@@ -1 +1 @@\n+# shellcheck disable=SC2086\n+::warning::second"}]

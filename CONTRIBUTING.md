@@ -36,8 +36,11 @@ pinned stable only) in place of `dart format .`.
    - `fix`: what to change, concretely.
    - `docs`: `https://` links to the public documentation it is built on.
    - `check(context)`: yield findings via `finding(message, path:, line:)`.
-     Read files only through `context.project` — it parses each file once,
-     records unreadable ones, and gives you line numbers.
+     Read files only through `context.project`, a snapshot loaded before any
+     rule runs: it parses each file once, records unreadable ones, and gives
+     you line numbers. Rules never import `dart:io`; if yours needs a file
+     the snapshot does not have yet, add it in
+     `lib/src/infrastructure/project_loader.dart`.
    - Options: list keys in `optionKeys` and validate them in
      `validateOptions`; read them from `context.options`.
    Prefer false negatives over false positives: a lint people ignore protects
@@ -53,7 +56,7 @@ pinned stable only) in place of `dart format .`.
 
 ## Updating a data table
 
-`lib/src/data/` holds the tables. Every entry cites where it comes from;
+`lib/src/store_data/` holds the tables. Every entry cites where it comes from;
 keep it that way, and keep entries conservative (only what an SDK collects
 by default, only deadlines Google has published).
 

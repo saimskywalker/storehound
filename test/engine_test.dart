@@ -128,4 +128,52 @@ void main() {
     );
     expect(report.findings, isEmpty);
   });
+
+  group('checkProject', () {
+    test('checks a snapshot built in memory, with no files on disk', () {
+      final project = Project(
+        root: '/does/not/exist',
+        hasIos: true,
+        infoPlist: PlistFile(
+          'ios/Runner/Info.plist',
+          parsePlistString('<plist><dict></dict></plist>') as PlistDict,
+        ),
+      );
+      final report = checkProject(project, rules: [rule]);
+      expect(report.projectRoot, '/does/not/exist');
+      expect(report.findings.map((f) => f.message), ['first', 'second']);
+    });
+
+    test('gives the same report as runPreflight for the same project', () {
+      final root = writeProject({'pubspec.yaml': 'name: app\n'});
+      final viaLoad = checkProject(
+        loadProject(root, environment: const {}),
+        rules: [rule],
+        today: fixedToday,
+      );
+      final viaRun = runPreflight(
+        root,
+        rules: [rule],
+        today: fixedToday,
+        environment: const {},
+      );
+      expect(
+        viaLoad.findings.map((f) => f.toString()),
+        viaRun.findings.map((f) => f.toString()),
+      );
+    });
+  });
+
+  test('withFailOn changes only the threshold', () {
+    final config = PreflightConfig.parse(
+      'ignore:\n  - rule: always-finds\n    reason: test\n',
+      [rule],
+      source: 'storehound.yaml',
+    );
+    final lenient = config.withFailOn(null);
+    expect(lenient.failOn, isNull);
+    expect(lenient.ignores, config.ignores);
+    expect(lenient.source, config.source);
+    expect(config.withFailOn(Severity.info).failOn, Severity.info);
+  });
 }

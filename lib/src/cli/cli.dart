@@ -3,15 +3,17 @@ import 'dart:io';
 import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
 
-import 'config.dart';
-import 'engine.dart';
-import 'finding.dart';
-import 'report/ci_reporters.dart';
-import 'report/machine_reporters.dart';
-import 'report/text_reporter.dart';
-import 'rules/all_rules.dart';
-import 'rules/project_checks.dart';
-import 'version.dart';
+import '../application/run_preflight.dart';
+import '../config/config.dart';
+import '../domain/finding.dart';
+import '../domain/rule.dart';
+import '../infrastructure/config_file.dart';
+import '../reporting/ci_reporters.dart';
+import '../reporting/machine_reporters.dart';
+import '../reporting/text_reporter.dart';
+import '../rules/all_rules.dart';
+import '../rules/project_checks.dart';
+import '../version.dart';
 
 /// Exit codes of the command-line tool.
 abstract final class ExitCodes {
@@ -160,7 +162,12 @@ int runCli(
     // Works anywhere; project checks are listed when a configuration exists.
     final PreflightConfig config;
     try {
-      config = _loadConfig(args.option('config'), cwd, root, err);
+      config = resolveConfig(
+        explicit: args.option('config'),
+        cwd: cwd,
+        root: root,
+        knownRules: builtInRules,
+      );
     } on ConfigException catch (e) {
       err.writeln('Invalid configuration: $e');
       return ExitCodes.usage;
@@ -194,7 +201,12 @@ int runCli(
 
   PreflightConfig config;
   try {
-    config = _loadConfig(args.option('config'), cwd, root, err);
+    config = resolveConfig(
+      explicit: args.option('config'),
+      cwd: cwd,
+      root: root,
+      knownRules: builtInRules,
+    );
   } on ConfigException catch (e) {
     err.writeln('Invalid configuration: $e');
     return ExitCodes.usage;
@@ -216,19 +228,14 @@ int runCli(
     return ExitCodes.usage;
   }
   if (args.option('fail-on') case final failOn?) {
-    config = PreflightConfig(
-      rules: config.rules,
-      ignores: config.ignores,
-      paths: config.paths,
-      checkRules: config.checkRules,
-      source: config.source,
-      failOn: failOn == 'never' ? null : Severity.tryParse(failOn),
+    config = config.withFailOn(
+      failOn == 'never' ? null : Severity.tryParse(failOn),
     );
   }
 
   DateTime? today;
   if (args.option('today') case final value?) {
-    today = DateTime.tryParse(value);
+    today = OptionChecks.calendarDate(value);
     if (today == null) {
       err.writeln('--today must be a date like 2026-08-31, got "$value".');
       return ExitCodes.usage;
@@ -243,9 +250,10 @@ int runCli(
   );
 
   final relative = p.relative(root, from: cwd);
-  final prefix = relative == '.' || relative.startsWith('..')
-      ? ''
-      : p.split(relative).join('/');
+  // Locations are shown relative to the working directory only when the
+  // project is inside it; otherwise relative to the project root. Either way
+  // no output carries an absolute path.
+  final prefix = p.isWithin(cwd, root) ? p.split(relative).join('/') : '';
   final format = args.flag('sarif') ? 'sarif' : args.option('format')!;
   final output = args.option('output');
   final color = args.wasParsed('color')
@@ -283,32 +291,6 @@ int runCli(
     out.write(rendered.endsWith('\n') ? rendered : '$rendered\n');
   }
   return report.failed ? ExitCodes.findings : ExitCodes.ok;
-}
-
-/// Loads `--config` ([explicit], relative to [cwd]) or the project's
-/// configuration file under [root], or returns the defaults when there is
-/// none. Throws [ConfigException] for an invalid file.
-PreflightConfig _loadConfig(
-  String? explicit,
-  String cwd,
-  String root,
-  StringSink err,
-) {
-  var path = explicit != null
-      ? p.join(cwd, explicit)
-      : p.join(root, configFileName);
-  if (explicit == null && !File(path).existsSync()) {
-    final legacy = p.join(root, legacyConfigFileName);
-    if (File(legacy).existsSync()) {
-      err.writeln(
-        'Reading $legacyConfigFileName; rename it to $configFileName.',
-      );
-      path = legacy;
-    }
-  }
-  return explicit != null || File(path).existsSync()
-      ? PreflightConfig.load(path, builtInRules)
-      : const PreflightConfig();
 }
 
 String _usage(ArgParser parser) =>

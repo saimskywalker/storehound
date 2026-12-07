@@ -1,8 +1,8 @@
-import '../data/linked_api_references.dart';
-import '../data/plugin_requirements.dart';
-import '../finding.dart';
-import '../plist.dart';
-import '../rule.dart';
+import '../domain/finding.dart';
+import '../domain/rule.dart';
+import '../parsing/plist.dart';
+import '../store_data/linked_api_references.dart';
+import '../store_data/plugin_requirements.dart';
 
 const _purposeDocs = [
   'https://developer.apple.com/documentation/uikit/requesting-access-to-protected-resources',

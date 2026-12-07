@@ -1,5 +1,85 @@
 # Changelog
 
+## 1.0.0
+
+The command line, the rules, their ids and the `storehound.yaml` keys are
+unchanged. See "Upgrading to 1.0" in the README for the short version.
+
+### Breaking
+
+- `imaji_store_preflight.yaml` is no longer read. When it is the only
+  configuration file, the run stops with exit code 2 and asks you to rename
+  it, instead of dropping its `ignore:` entries without a word.
+- The `imaji_store_preflight` executable is removed. Run `storehound`.
+- The GitHub Action moves to `saimskywalker/storehound@v1`.
+- `paths:` values must be relative, use `/`, and stay inside the project. An
+  absolute path or one with `..` is a configuration error (exit code 2).
+- The JSON report's `projectRoot` is now relative to the working directory
+  (`.` or, for example, `apps/my_app`) instead of an absolute path.
+- Library: `Project` is a read-only snapshot with no I/O. `Project.load` is
+  replaced by `loadProject`, and `PreflightConfig.load` by `loadConfigFile`
+  (or `resolveConfig`, which also finds the file the way the command line
+  does). The source tree is layered (`domain`, `parsing`, `store_data`,
+  `rules`, `config`, `infrastructure`, `application`, `reporting`, `cli`);
+  import `package:storehound/storehound.dart`, not files under `src/`.
+
+### Added
+
+- `checkProject` runs the rules on a `Project` snapshot with no I/O, so a
+  custom rule can be tested without fixture files. `runPreflight` is
+  `loadProject` followed by `checkProject`.
+- The plist and XML value types (`PlistDict`, `PlistString`, `XmlNode`, ...)
+  are exported, so a custom rule can name them.
+- `PreflightConfig.withFailOn` and `OptionChecks.calendarDate`.
+
+### Fixed
+
+- A `paths:` value that points at a file that does not exist is now an
+  `unreadable-file` error. Before, the rules that needed the file were
+  skipped and the run passed.
+- Files reached through a symbolic link that leads outside the project are
+  not read; neither are special files (FIFOs, devices) or files over 8 MB.
+  Each is reported as an `unreadable-file` error.
+- No more crashes (exit 255) on a non-UTF-8 ARB file,
+  `package_config.json` or `storehound.yaml`, on a directory that cannot be
+  listed, on a `targetSdk` or `ndkVersion` too large for an integer, or on a
+  property list nested thousands of levels deep (XML nesting is capped at
+  256 levels).
+- `--today` and `deadlines[].from` accept only real `YYYY-MM-DD` dates;
+  `2026-13-45` was rolled over to a date in 2027.
+- A YAML option that uses aliases to expand to more than 10,000 values is a
+  configuration error instead of using gigabytes of memory.
+- A project folder whose name starts with `..` (like `..apps`) keeps its
+  path prefix in reports.
+
+### Security and privacy
+
+- Reports no longer contain the Flutter SDK location: the
+  `android-target-sdk` message says "from the Flutter SDK" without the path,
+  which usually included the user's home directory.
+- Text and Markdown reports break up lines that GitHub Actions would run as
+  workflow commands (`::error`, `::add-mask::`, ...). A purpose string in a
+  pull request could otherwise add fake annotations or hide log output.
+- Markdown reports escape `@mentions`, links and images in quoted values, so
+  a pull request comment cannot ping people or load remote images.
+- The GitHub Action installs its dependencies from the committed
+  `pubspec.lock` (`dart pub get --enforce-lockfile`).
+- The `PR rules` workflow prints the file names and lines it quotes from a
+  pull request with workflow commands stopped, so a file named
+  `::error::...` can no longer add annotations or change the job.
+- `test/architecture_test.dart` fails if code outside the loader and the
+  command line touches the file system, or if anything opens a network
+  connection.
+- README and SECURITY.md describe what storehound reads, writes and sends
+  (nothing).
+
+### Docs
+
+- README rewritten: contents, severity labels, rules grouped by store,
+  configuration and output format overviews, "Your data", and upgrade notes.
+- `doc/pr-comment.md` installed a version that does not exist (`^0.3.0`).
+- `doc/configuration.md`: the library layers and their entry points.
+
 ## 0.2.2
 
 - A composite GitHub Action (`uses: saimskywalker/storehound@v0`): annotations,

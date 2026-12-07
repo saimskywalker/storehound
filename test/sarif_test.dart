@@ -11,7 +11,7 @@ void main() {
     const root = 'test/fixtures/rejected_app';
     report = runPreflight(
       root,
-      config: PreflightConfig.load('$root/$configFileName', builtInRules),
+      config: loadConfigFile('$root/$configFileName', builtInRules),
       today: DateTime.utc(2026, 10, 1),
       environment: const {},
     );
