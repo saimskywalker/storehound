@@ -35,7 +35,7 @@ runs:
         if [ -n "$VERSION" ]; then
           dart pub global activate storehound "$VERSION"
         else
-          dart pub get --directory="$GITHUB_ACTION_PATH"
+          dart pub get --enforce-lockfile --directory="$GITHUB_ACTION_PATH"
         fi
 
     - name: Run storehound

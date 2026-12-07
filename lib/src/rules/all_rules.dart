@@ -1,4 +1,4 @@
-import '../rule.dart';
+import '../domain/rule.dart';
 import 'android.dart';
 import 'ios_config.dart';
 import 'privacy_manifest.dart';

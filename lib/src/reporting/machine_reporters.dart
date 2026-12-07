@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import '../engine.dart';
-import '../finding.dart';
-import '../rule.dart';
+import '../domain/finding.dart';
+import '../domain/report.dart';
+import '../domain/rule.dart';
 import '../version.dart';
 import 'paths.dart';
 
@@ -32,7 +32,9 @@ String renderJson(PreflightReport report, {String pathPrefix = ''}) {
   final json = {
     'schemaVersion': 1,
     'tool': {'name': packageName, 'version': packageVersion},
-    'projectRoot': report.projectRoot,
+    // Relative, like every path in the report: an absolute path would put
+    // the user name and home directory into uploaded CI artifacts.
+    'projectRoot': pathPrefix.isEmpty ? '.' : pathPrefix,
     'failOn': report.failOn?.name,
     'failed': report.failed,
     'summary': {

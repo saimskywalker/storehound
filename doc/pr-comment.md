@@ -19,7 +19,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: dart-lang/setup-dart@v1
-      - run: dart pub global activate storehound '^0.3.0'
+      - run: dart pub global activate storehound '^1.0.0'
       - id: storehound
         continue-on-error: true  # comment first, fail below
         run: dart pub global run storehound --format markdown --output storehound.md

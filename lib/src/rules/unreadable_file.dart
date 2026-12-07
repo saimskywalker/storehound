@@ -1,5 +1,5 @@
-import '../finding.dart';
-import '../rule.dart';
+import '../domain/finding.dart';
+import '../domain/rule.dart';
 
 /// Configuration files exist in a form this tool (and a reviewer) can read.
 class UnreadableFileRule extends Rule {

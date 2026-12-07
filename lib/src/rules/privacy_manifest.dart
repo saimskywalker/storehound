@@ -1,10 +1,10 @@
 import 'package:path/path.dart' as p;
 
-import '../data/apple_privacy.dart';
-import '../data/sdk_data_types.dart';
-import '../finding.dart';
-import '../plist.dart';
-import '../rule.dart';
+import '../domain/finding.dart';
+import '../domain/rule.dart';
+import '../parsing/plist.dart';
+import '../store_data/apple_privacy.dart';
+import '../store_data/sdk_data_types.dart';
 
 /// One entry of `NSPrivacyCollectedDataTypes`.
 class CollectedDataEntry {

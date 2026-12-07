@@ -1,4 +1,4 @@
-import 'package:storehound/src/xml_tree.dart';
+import 'package:storehound/src/parsing/xml_tree.dart';
 import 'package:test/test.dart';
 
 void main() {

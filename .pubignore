@@ -1,7 +1,8 @@
 .dart_tool/
 .packages
 /build/
-# The package's own lock file. Fixture projects under test/ keep theirs.
+# The lock file pins the GitHub Action's dependencies; pub users resolve
+# their own.
 /pubspec.lock
 .idea/
 *.iml

@@ -3,7 +3,7 @@
 Status: draft. Nothing reads this format yet.
 
 storehound knows which Info.plist purpose strings 16 Flutter plugins ask for
-(`purposeStringsByPlugin` in `lib/src/data/plugin_requirements.dart`). Other
+(`purposeStringsByPlugin` in `lib/src/store_data/plugin_requirements.dart`). Other
 tools keep similar lists. This draft describes the same data as plain JSON, so
 that one list can be shared, corrected by plugin authors, and read by any
 tool.
