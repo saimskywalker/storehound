@@ -54,6 +54,8 @@ Project loadProject(
   environment ?? Platform.environment,
 ).read(paths);
 
+enum _Presence { present, missing, hidden }
+
 class _ProjectReader {
   _ProjectReader(this.root, this.environment);
 
@@ -67,6 +69,40 @@ class _ProjectReader {
   }();
   final Map<String, String> environment;
   final List<FileProblem> problems = [];
+
+  /// Records [problem], once per path: several rules can need one file.
+  void _problem(FileProblem problem) {
+    if (problems.any((other) => other.path == problem.path)) return;
+    problems.add(problem);
+  }
+
+  /// Whether something exists at [relative]. A directory on the way that this
+  /// user may not enter hides its files, which would look like files that do
+  /// not exist: that directory is recorded as a [FileProblem].
+  _Presence _presence(String relative) {
+    if (FileSystemEntity.typeSync(abs(relative), followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      return _Presence.present;
+    }
+    String? parent;
+    for (final part in p.posix.split(relative)) {
+      final child = parent == null ? part : '$parent/$part';
+      try {
+        // Unlike `typeSync`, this throws when the parent cannot be entered.
+        Directory(abs(child)).existsSync();
+      } on FileSystemException catch (e) {
+        _problem(
+          FileProblem(
+            parent ?? child,
+            'cannot be opened: ${e.osError?.message ?? e.message}',
+          ),
+        );
+        return _Presence.hidden;
+      }
+      parent = child;
+    }
+    return _Presence.missing;
+  }
 
   String abs(String relative) => p.join(root, p.joinAll(relative.split('/')));
 
@@ -170,9 +206,8 @@ class _ProjectReader {
     };
     for (final MapEntry(key: key, value: values) in configured.entries) {
       for (final relative in values) {
-        if (FileSystemEntity.typeSync(abs(relative), followLinks: false) ==
-            FileSystemEntityType.notFound) {
-          problems.add(
+        if (_presence(relative) == _Presence.missing) {
+          _problem(
             FileProblem(
               relative,
               'is set under `paths.$key` in the configuration but does not '
@@ -183,8 +218,10 @@ class _ProjectReader {
       }
     }
     final arbDir = paths.arbDir;
-    if (arbDir != null && !Directory(abs(arbDir)).existsSync()) {
-      problems.add(
+    if (arbDir != null &&
+        _presence(arbDir) != _Presence.hidden &&
+        !Directory(abs(arbDir)).existsSync()) {
+      _problem(
         FileProblem(
           arbDir,
           'is set under `paths.arb_dir` in the configuration but is not a '
@@ -198,19 +235,16 @@ class _ProjectReader {
   /// [FileProblem] for a file that exists but must not be read.
   File? _open(String relative) {
     final path = abs(relative);
-    if (FileSystemEntity.typeSync(path, followLinks: false) ==
-        FileSystemEntityType.notFound) {
-      return null;
-    }
+    if (_presence(relative) != _Presence.present) return null;
     final String real;
     try {
       real = File(path).resolveSymbolicLinksSync();
     } on FileSystemException {
-      problems.add(FileProblem(relative, 'is a broken symbolic link'));
+      _problem(FileProblem(relative, 'is a broken symbolic link'));
       return null;
     }
     if (!p.isWithin(realRoot, real)) {
-      problems.add(
+      _problem(
         FileProblem(
           relative,
           'is a symbolic link to a file outside the project; storehound '
@@ -220,13 +254,13 @@ class _ProjectReader {
       return null;
     }
     if (FileSystemEntity.typeSync(real) != FileSystemEntityType.file) {
-      problems.add(FileProblem(relative, 'is not a regular file'));
+      _problem(FileProblem(relative, 'is not a regular file'));
       return null;
     }
     final file = File(real);
     try {
       if (file.lengthSync() > maxFileBytes) {
-        problems.add(
+        _problem(
           FileProblem(
             relative,
             'is larger than ${maxFileBytes ~/ (1024 * 1024)} MB and was not '
@@ -236,7 +270,7 @@ class _ProjectReader {
         return null;
       }
     } on FileSystemException catch (e) {
-      problems.add(FileProblem(relative, 'cannot be read: ${e.message}'));
+      _problem(FileProblem(relative, 'cannot be read: ${e.message}'));
       return null;
     }
     return file;
@@ -248,7 +282,7 @@ class _ProjectReader {
     try {
       return file.readAsStringSync();
     } on FileSystemException catch (e) {
-      problems.add(FileProblem(relative, 'cannot be read: ${e.message}'));
+      _problem(FileProblem(relative, 'cannot be read: ${e.message}'));
       return null;
     }
   }
@@ -256,12 +290,13 @@ class _ProjectReader {
   /// The entries of the project directory [relative], or none when it is
   /// missing or cannot be listed.
   List<FileSystemEntity> _list(String relative) {
+    if (_presence(relative) != _Presence.present) return const [];
     final dir = Directory(abs(relative));
-    if (!dir.existsSync()) return const [];
     try {
+      if (!dir.existsSync()) return const [];
       return dir.listSync(followLinks: false);
     } on FileSystemException catch (e) {
-      problems.add(FileProblem(relative, 'cannot be listed: ${e.message}'));
+      _problem(FileProblem(relative, 'cannot be listed: ${e.message}'));
       return const [];
     }
   }
@@ -277,7 +312,7 @@ class _ProjectReader {
     try {
       return XmlFile(relative, parseXmlTree(text));
     } on XmlTreeException catch (e) {
-      problems.add(
+      _problem(
         FileProblem(relative, 'is not well-formed XML: ${e.message}', e.line),
       );
       return null;
@@ -291,7 +326,7 @@ class _ProjectReader {
       final doc = loadYaml(text);
       return doc is YamlMap ? doc : null;
     } on YamlException catch (e) {
-      problems.add(
+      _problem(
         FileProblem(
           relative,
           'is not valid YAML: ${e.message}',
@@ -308,17 +343,17 @@ class _ProjectReader {
     try {
       final value = parsePlistBytes(file.readAsBytesSync());
       if (value is! PlistDict) {
-        problems.add(
+        _problem(
           FileProblem(relative, 'must have a <dict> at its root', value.line),
         );
         return null;
       }
       return PlistFile(relative, value);
     } on PlistFormatException catch (e) {
-      problems.add(FileProblem(relative, e.message, e.line));
+      _problem(FileProblem(relative, e.message, e.line));
       return null;
     } on FileSystemException catch (e) {
-      problems.add(FileProblem(relative, 'cannot be read: ${e.message}'));
+      _problem(FileProblem(relative, 'cannot be read: ${e.message}'));
       return null;
     }
   }
@@ -466,7 +501,7 @@ class _ProjectReader {
           locale = json['@@locale'] as String;
         }
       } on FormatException catch (e) {
-        problems.add(FileProblem(relative, 'is not valid JSON: ${e.message}'));
+        _problem(FileProblem(relative, 'is not valid JSON: ${e.message}'));
         continue;
       }
       locale ??= _localeSuffix
@@ -479,7 +514,7 @@ class _ProjectReader {
 
   String? _flutterRoot() {
     final config = File(abs('.dart_tool/package_config.json'));
-    if (config.existsSync()) {
+    if (FileSystemEntity.typeSync(config.path) == FileSystemEntityType.file) {
       try {
         final json = jsonDecode(config.readAsStringSync());
         if (json is Map && json['flutterRoot'] is String) {
