@@ -31,6 +31,9 @@ unchanged. See "Upgrading to 1.0" in the README for the short version.
 - The plist and XML value types (`PlistDict`, `PlistString`, `XmlNode`, ...)
   are exported, so a custom rule can name them.
 - `PreflightConfig.withFailOn` and `OptionChecks.calendarDate`.
+- `purpose-string-missing` knows the photo library key of `gal` (a warning:
+  needed to save to an album or on iOS 13) and of `mobile_scanner` (only next
+  to `image_picker`, whose gallery its README means).
 
 ### Fixed
 

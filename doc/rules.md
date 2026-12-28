@@ -60,7 +60,7 @@ conditional only when the plugin's own README says so. Keys you add with
 |---|---|---|---|
 | `image_picker` | `NSPhotoLibraryUsageDescription`, `NSCameraUsageDescription` | `NSMicrophoneUsageDescription`: only if you record video | [README, "iOS"](https://pub.dev/packages/image_picker#ios) |
 | `camera` | `NSCameraUsageDescription`, `NSMicrophoneUsageDescription` | | [README, "iOS"](https://pub.dev/packages/camera#ios) |
-| `mobile_scanner` | `NSCameraUsageDescription` | | [README, "iOS"](https://pub.dev/packages/mobile_scanner#ios) |
+| `mobile_scanner` | `NSCameraUsageDescription` | `NSPhotoLibraryUsageDescription`: only if you scan codes from the gallery with `image_picker` (not asked for unless `image_picker` is linked) | [README, "iOS"](https://pub.dev/packages/mobile_scanner#ios) |
 | `geolocator` | `NSLocationWhenInUseUsageDescription` | | [README, "Usage" → "iOS"](https://pub.dev/packages/geolocator#usage) |
 | `location` | `NSLocationWhenInUseUsageDescription` | | [README, "iOS"](https://pub.dev/packages/location#ios) |
 | `record` | `NSMicrophoneUsageDescription` | | [README, "iOS"](https://pub.dev/packages/record#ios) |
@@ -70,7 +70,7 @@ conditional only when the plugin's own README says so. Keys you add with
 | `flutter_contacts` | `NSContactsUsageDescription` | | [README, "Configure Permissions"](https://pub.dev/packages/flutter_contacts#2-configure-permissions) |
 | `flutter_blue_plus` | `NSBluetoothAlwaysUsageDescription` | | [README, "Add permissions for iOS"](https://pub.dev/packages/flutter_blue_plus#add-permissions-for-ios) |
 | `photo_manager` | `NSPhotoLibraryUsageDescription` | | [README, "iOS config preparation"](https://pub.dev/packages/photo_manager#ios-config-preparation) |
-| `gal` | `NSPhotoLibraryAddUsageDescription` | | [README, "iOS Setup"](https://pub.dev/packages/gal#ios-setup) |
+| `gal` | `NSPhotoLibraryAddUsageDescription` | `NSPhotoLibraryUsageDescription`: only if you save to an album or support iOS 13 | [README, "iOS Setup"](https://pub.dev/packages/gal#ios-setup) |
 | `flutter_webrtc` | `NSCameraUsageDescription`, `NSMicrophoneUsageDescription` | | [README, "iOS"](https://pub.dev/packages/flutter_webrtc#ios) |
 | `livekit_client` | `NSCameraUsageDescription`, `NSMicrophoneUsageDescription` | | [README, "iOS"](https://pub.dev/packages/livekit_client#ios) |
 | `agora_rtc_engine` | `NSMicrophoneUsageDescription`, `NSCameraUsageDescription` | | [README, "iOS & macOS"](https://pub.dev/packages/agora_rtc_engine#ios--macos) |

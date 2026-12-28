@@ -121,7 +121,8 @@ class PurposeStringMissingRule extends Rule {
       for (final entry in row.keys) {
         if (entry.level == KeyLevel.required) {
           needs.putIfAbsent(entry.key, () => []).add(plugin);
-        } else {
+        } else if (entry.withPlugin == null ||
+            project.links(entry.withPlugin!)) {
           conditional.putIfAbsent(entry.key, () => []).add((
             plugin,
             entry,

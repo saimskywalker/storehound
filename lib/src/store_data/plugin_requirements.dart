@@ -49,10 +49,14 @@ enum KeyLevel {
 /// One Info.plist purpose-string key a plugin's README asks for.
 class PluginKey {
   /// A key every app that links the plugin needs.
-  const PluginKey.required(this.key) : condition = null;
+  const PluginKey.required(this.key) : condition = null, withPlugin = null;
 
   /// A key needed only when [condition] holds.
-  const PluginKey.conditional(this.key, String this.condition);
+  const PluginKey.conditional(
+    this.key,
+    String this.condition, {
+    this.withPlugin,
+  });
 
   /// The Info.plist key.
   final String key;
@@ -60,6 +64,10 @@ class PluginKey {
   /// When the key is needed, completing "needed only if …" (for example
   /// `you record video`); `null` for a required key.
   final String? condition;
+
+  /// Another plugin the condition depends on: without it in the app the
+  /// condition cannot hold, so the key is not asked for.
+  final String? withPlugin;
 
   /// [KeyLevel.conditional] when the README gives a condition.
   KeyLevel get level =>
@@ -118,7 +126,16 @@ const purposeStringsByPlugin = <String, PluginPurposeStrings>{
   'mobile_scanner': PluginPurposeStrings(
     source: 'https://pub.dev/packages/mobile_scanner#ios',
     section: 'mobile_scanner README, "iOS"',
-    keys: [_camera],
+    keys: [
+      _camera,
+      // "If you want to use the local gallery feature from image_picker, you
+      // also need to add the following key."
+      PluginKey.conditional(
+        'NSPhotoLibraryUsageDescription',
+        'you scan codes from the gallery with image_picker',
+        withPlugin: 'image_picker',
+      ),
+    ],
   ),
   'geolocator': PluginPurposeStrings(
     source: 'https://pub.dev/packages/geolocator#usage',
@@ -173,7 +190,14 @@ const purposeStringsByPlugin = <String, PluginPurposeStrings>{
   'gal': PluginPurposeStrings(
     source: 'https://pub.dev/packages/gal#ios-setup',
     section: 'gal README, "iOS Setup"',
-    keys: [PluginKey.required('NSPhotoLibraryAddUsageDescription')],
+    keys: [
+      PluginKey.required('NSPhotoLibraryAddUsageDescription'),
+      // "Required for iOS 13 or saving to an album"
+      PluginKey.conditional(
+        'NSPhotoLibraryUsageDescription',
+        'you save to an album or support iOS 13',
+      ),
+    ],
   ),
   'flutter_webrtc': PluginPurposeStrings(
     source: 'https://pub.dev/packages/flutter_webrtc#ios',

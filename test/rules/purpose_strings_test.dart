@@ -138,6 +138,77 @@ void main() {
       );
     });
 
+    test('gal asks for the photo library key only for albums or iOS 13', () {
+      const add = 'NSPhotoLibraryAddUsageDescription';
+      const library = 'NSPhotoLibraryUsageDescription';
+      List<Finding> withKeys(String keys) => runRule(rule, {
+        info: infoPlist(keys),
+        'pubspec.lock': lockOf(['gal']),
+      });
+
+      expect(withKeys(key(add, 'x')), [
+        isFinding(
+          severity: Severity.warning,
+          message:
+              '`$library` is missing; gal needs it only if you save to an '
+              'album or support iOS 13 (gal README, "iOS Setup").',
+        ),
+      ]);
+      expect(withKeys(key(add, 'x') + key(library, 'x')), isEmpty);
+      expect(
+        runRule(rule, {
+          info: infoPlist(key(add, 'x')),
+          'pubspec.lock': lockOf(['gal', 'photo_manager']),
+        }),
+        [
+          isFinding(
+            severity: Severity.error,
+            message: '`$library` is missing, but photo_manager needs it.',
+          ),
+        ],
+      );
+    });
+
+    test('mobile_scanner asks for the photo library key only next to '
+        'image_picker', () {
+      const camera = 'NSCameraUsageDescription';
+      const library = 'NSPhotoLibraryUsageDescription';
+      List<Finding> linking(
+        List<String> plugins, {
+        Map<String, Object?> options = const {},
+      }) => runRule(rule, {
+        info: infoPlist(key(camera, 'x') + key(microphone, 'x')),
+        'pubspec.lock': lockOf(plugins),
+      }, options: options);
+
+      expect(linking(['mobile_scanner']), isEmpty);
+      expect(linking(['mobile_scanner', 'image_picker']), [
+        isFinding(
+          severity: Severity.error,
+          message: '`$library` is missing, but image_picker needs it.',
+        ),
+      ]);
+      expect(
+        linking(
+          ['mobile_scanner', 'image_picker'],
+          options: {
+            'required_by_plugin': {
+              'image_picker': [camera],
+            },
+          },
+        ),
+        [
+          isFinding(
+            severity: Severity.warning,
+            message:
+                '`$library` is missing; mobile_scanner needs it only if you '
+                'scan codes from the gallery with image_picker '
+                '(mobile_scanner README, "iOS").',
+          ),
+        ],
+      );
+    });
+
     test('a plugin that requires the key makes it an error', () {
       expect(
         runRule(rule, {
@@ -203,7 +274,11 @@ void main() {
             for (final k in row.keys)
               if (k.level == KeyLevel.conditional) '$plugin ${k.key}',
         ],
-        ['image_picker $microphone'],
+        [
+          'image_picker $microphone',
+          'mobile_scanner NSPhotoLibraryUsageDescription',
+          'gal NSPhotoLibraryUsageDescription',
+        ],
       );
     });
   });
