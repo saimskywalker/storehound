@@ -25,7 +25,7 @@ Planned rules link the issue that tracks them.
 | Google Play 16 KB page-size requirement (the build toolchain; prebuilt `.so` files need the built APK/AAB) | `android-16kb-page-size` | |
 | Google Play Photo and Video Permissions policy (`READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO`) | planned: [#10](https://github.com/saimskywalker/storehound/issues/10) | [flutter/flutter#173536](https://github.com/flutter/flutter/issues/173536), [flutter/flutter#171494](https://github.com/flutter/flutter/issues/171494) |
 | Google Play: manifest does not include the `AD_ID` permission | planned: [#18](https://github.com/saimskywalker/storehound/issues/18) | [googleads/googleads-mobile-flutter#922](https://github.com/googleads/googleads-mobile-flutter/issues/922) |
-| Google Play "edge-to-edge may not display for all users" warnings | planned: [#20](https://github.com/saimskywalker/storehound/issues/20) | [flutter/flutter#192921](https://github.com/flutter/flutter/issues/192921), [flutter/flutter#183372](https://github.com/flutter/flutter/issues/183372) |
+| Google Play "edge-to-edge may not display for all users" and "deprecated APIs or parameters for edge-to-edge" warnings, for the part your project can fix (the Flutter engine causes some of them itself) | `android-edge-to-edge` | [flutter/flutter#192921](https://github.com/flutter/flutter/issues/192921), [flutter/flutter#183372](https://github.com/flutter/flutter/issues/183372) |
 
 ## All rules
 
@@ -45,6 +45,7 @@ Planned rules link the issue that tracks them.
 | `android-picker-queries` | `file_picker` apps declare an `OPEN_DOCUMENT` `<queries>` intent | A file picker that never opens on some Android ROMs |
 | `android-target-sdk` | `targetSdk` meets Google Play's current deadline (dated table, overridable; follows `flutter.targetSdkVersion` into your Flutter SDK) | Play Console refusing your update, usually during an urgent fix |
 | `android-16kb-page-size` | When `targetSdk` is 35+ or cannot be determined: Android Gradle Plugin ≥ 8.5.1 (or legacy packaging), NDK r28+ for your own native code | Play not letting you release an update without 16 KB page-size support, from 1 February 2027 ([Android guide](https://developer.android.com/guide/practices/page-sizes#google-play-compatibility-requirement)) |
+| `android-edge-to-edge` | When `targetSdk` is 35+: no `android:windowOptOutEdgeToEdgeEnforcement` in `res/values*/styles.xml` or `themes.xml` (a warning from 36, where Android 16 ignores it, unless `values-v36` redefines the style without it; a note at 35), and no `Window.setStatusBarColor`, `setNavigationBarColor` or `setNavigationBarDividerColor` in your own Kotlin and Java (a note) | Screens that end up under the system bars after a `targetSdk` bump ([Android 16](https://developer.android.com/about/versions/16/behavior-changes-16#edge-to-edge), [Flutter guide](https://docs.flutter.dev/release/breaking-changes/default-systemuimode-edge-to-edge)); Play Console's deprecated API notice ([Android 15](https://developer.android.com/about/versions/15/behavior-changes-15#edge-to-edge)) |
 | `unreadable-file` | Every file above parses (binary plists get a `plutil` hint) | Rules silently passing a file nobody could read |
 
 ## Plugin purpose strings

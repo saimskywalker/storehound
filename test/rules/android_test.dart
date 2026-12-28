@@ -384,4 +384,152 @@ void main() {
       );
     });
   });
+
+  group('android-edge-to-edge', () {
+    const rule = AndroidEdgeToEdgeRule();
+    const res = 'android/app/src/main/res';
+    const gradlePath = 'android/app/build.gradle.kts';
+    const activity =
+        'android/app/src/main/kotlin/com/example/fixture/MainActivity.kt';
+
+    String styles(String? optOut, {String name = 'NormalTheme'}) =>
+        '''
+<resources>
+    <style name="$name" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">?android:colorBackground</item>
+${optOut == null ? '' : '        <item name="android:windowOptOutEdgeToEdgeEnforcement">$optOut</item>'}
+    </style>
+</resources>
+''';
+
+    List<Finding> check(String target, Map<String, String> files) =>
+        runRule(rule, {gradlePath: gradle(target), ...files});
+
+    test('passes without an opt-out', () {
+      expect(check('36', {'$res/values/styles.xml': styles(null)}), isEmpty);
+      expect(check('36', {'$res/values/styles.xml': styles('false')}), isEmpty);
+    });
+
+    test('warns about the opt-out with targetSdk 36', () {
+      expect(check('36', {'$res/values/styles.xml': styles('true')}), [
+        isFinding(
+          severity: Severity.warning,
+          path: '$res/values/styles.xml',
+          line: 4,
+          message: allOf(contains('`NormalTheme`'), contains('ignored')),
+        ),
+      ]);
+    });
+
+    test('the opt-out is a note with targetSdk 35', () {
+      expect(check('35', {'$res/values/styles.xml': styles('true')}), [
+        isFinding(
+          severity: Severity.info,
+          message: contains('`android-target-sdk`'),
+        ),
+      ]);
+    });
+
+    test('says nothing below targetSdk 35 or when it is unknown', () {
+      final files = {
+        '$res/values/styles.xml': styles('true'),
+        activity: 'window.statusBarColor = 0',
+      };
+      expect(check('34', files), isEmpty);
+      expect(check('libs.versions.target.get().toInt()', files), isEmpty);
+    });
+
+    test('reads every values directory, and themes.xml', () {
+      expect(
+        check('36', {
+          '$res/values/styles.xml': styles(null),
+          '$res/values-night/styles.xml': styles('true'),
+          '$res/values-v35/styles.xml': styles('true'),
+          '$res/values/themes.xml': styles('true', name: 'Other'),
+        }).map((f) => f.path),
+        [
+          '$res/values/themes.xml',
+          '$res/values-night/styles.xml',
+          '$res/values-v35/styles.xml',
+        ],
+      );
+    });
+
+    test('a values-v36 style without the opt-out is the documented way to '
+        'keep it on Android 15', () {
+      expect(
+        check('36', {
+          '$res/values/styles.xml': styles('true'),
+          '$res/values-v36/styles.xml': styles(null),
+        }),
+        isEmpty,
+      );
+      expect(
+        check('36', {
+          '$res/values/styles.xml': styles(null),
+          '$res/values-v36/styles.xml': styles('true'),
+        }),
+        [isFinding(path: '$res/values-v36/styles.xml')],
+      );
+      expect(
+        check('36', {
+          '$res/values-night/styles.xml': styles('true'),
+          '$res/values-v36/styles.xml': styles(null),
+        }),
+        [isFinding(path: '$res/values-night/styles.xml')],
+        reason: 'values-night wins over values-v36 in dark mode',
+      );
+    });
+
+    test('notes the deprecated bar colour calls in Kotlin and Java', () {
+      const java =
+          'android/app/src/main/java/com/example/fixture/MainActivity.java';
+      final findings = check('36', {
+        activity: '''
+class MainActivity : FlutterActivity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        window.statusBarColor = Color.TRANSPARENT
+        window?.navigationBarColor = Color.TRANSPARENT
+    }
+}
+''',
+        java: 'getWindow().setNavigationBarDividerColor(0);',
+      });
+      expect(findings, [
+        isFinding(
+          severity: Severity.info,
+          path: java,
+          message: contains('`Window.setNavigationBarDividerColor`'),
+        ),
+        isFinding(
+          severity: Severity.info,
+          path: activity,
+          line: 4,
+          message: allOf(
+            contains(
+              '`Window.setStatusBarColor`, `Window.setNavigationBarColor`',
+            ),
+            contains('Flutter engine'),
+          ),
+        ),
+      ]);
+    });
+
+    test('comments, reads and other receivers are not calls', () {
+      expect(
+        check('36', {
+          activity: '''
+// window.statusBarColor = 0
+/* getWindow().setStatusBarColor(0); */
+val old = window.statusBarColor
+val same = window.statusBarColor == 0
+palette.statusBarColor = 0
+fun setStatusBarColor(color: Int) {}
+''',
+        }),
+        isEmpty,
+      );
+    });
+  });
 }

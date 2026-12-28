@@ -140,6 +140,8 @@ class Project {
     this.appGradle,
     this.settingsGradle,
     this.rootGradle,
+    this.androidStyles = const [],
+    this.androidSources = const [],
     this.arbDir = 'lib/l10n',
     this.arbLocales = const {},
     this.lprojLocales = const {},
@@ -195,6 +197,14 @@ class Project {
 
   /// `android/build.gradle(.kts)`.
   final TextFile? rootGradle;
+
+  /// `styles.xml` and `themes.xml` from every `res/values*` directory next to
+  /// [androidManifest], in path order.
+  final List<XmlFile> androidStyles;
+
+  /// Kotlin and Java files in the `src` directory next to [appGradle], in
+  /// path order.
+  final List<TextFile> androidSources;
 
   /// The ARB directory (project-relative), whether or not it exists.
   final String arbDir;

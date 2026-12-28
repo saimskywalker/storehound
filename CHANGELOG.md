@@ -2,8 +2,7 @@
 
 ## 1.0.0
 
-The command line, the rules, their ids and the `storehound.yaml` keys are
-unchanged. See "Upgrading to 1.0" in the README for the short version.
+The command line, the rule ids and the `storehound.yaml` keys are unchanged. See "Upgrading to 1.0" in the README for the short version.
 
 ### Breaking
 
@@ -25,6 +24,12 @@ unchanged. See "Upgrading to 1.0" in the README for the short version.
 
 ### Added
 
+- Rule `android-edge-to-edge`: warns about
+  `windowOptOutEdgeToEdgeEnforcement` with `targetSdk` 36 or higher, where
+  Android 16 ignores it, and notes it at 35. It also notes your own calls to
+  the system bar colour methods Android 15 deprecated, and says which Play
+  Console notices come from the Flutter engine instead.
+- `Project.androidStyles` and `Project.androidSources`, which that rule reads.
 - `checkProject` runs the rules on a `Project` snapshot with no I/O, so a
   custom rule can be tested without fixture files. `runPreflight` is
   `loadProject` followed by `checkProject`.

@@ -162,6 +162,22 @@ void main() {
       expect(result.out, contains('lib/l10n/app_en.arb'));
     });
 
+    test('a non-UTF-8 or linked Kotlin source is not worth a finding', () {
+      final root = writeProject({'other/Outside.kt': 'class Outside'});
+      final src = p.join(root, 'android', 'app', 'src', 'main', 'kotlin');
+      File(p.join(src, 'Main.kt'))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([0x2f, 0x2f, 0xe9, 0x0a]);
+      Link(
+        p.join(src, 'Linked.kt'),
+      ).createSync(p.join(root, 'other', 'Outside.kt'));
+      final project = loadProject(root, environment: const {});
+      expect(project.problems, isEmpty);
+      expect(project.androidSources.map((f) => f.path), [
+        'android/app/src/main/kotlin/Main.kt',
+      ]);
+    });
+
     test('a non-UTF-8 package_config.json', () {
       final root = writeProject({});
       File(p.join(root, '.dart_tool', 'package_config.json'))

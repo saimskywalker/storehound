@@ -103,6 +103,18 @@ class _ProjectReader {
     final rootGradle =
         _text('android/build.gradle.kts') ?? _text('android/build.gradle');
 
+    final androidStyles = _androidStyles(
+      p.posix.normalize(p.posix.join(p.posix.dirname(manifestPath), 'res')),
+    );
+    final androidSources = _androidSources(
+      p.posix.normalize(
+        p.posix.join(
+          p.posix.dirname(appGradle?.path ?? 'android/app/build.gradle'),
+          'src',
+        ),
+      ),
+    );
+
     final arbDir = paths.arbDir ?? _arbDirFromL10nYaml() ?? 'lib/l10n';
     final arbLocales = _arbLocales(arbDir);
     final flutterRoot = _flutterRoot();
@@ -123,6 +135,8 @@ class _ProjectReader {
       appGradle: appGradle,
       settingsGradle: settingsGradle,
       rootGradle: rootGradle,
+      androidStyles: List.unmodifiable(androidStyles),
+      androidSources: List.unmodifiable(androidSources),
       arbDir: arbDir,
       arbLocales: Map.unmodifiable(arbLocales),
       lprojLocales: Set.unmodifiable(_lprojLocales()),
@@ -346,6 +360,57 @@ class _ProjectReader {
 
     walk(Directory(root), 0);
     return found..sort();
+  }
+
+  List<XmlFile> _androidStyles(String resDir) {
+    final dirs = [
+      for (final e in _list(resDir))
+        if (e is Directory)
+          if (p.basename(e.path) case final name
+              when name == 'values' || name.startsWith('values-'))
+            '$resDir/$name',
+    ]..sort();
+    return [
+      for (final dir in dirs)
+        for (final name in const ['styles.xml', 'themes.xml'])
+          ?_xml('$dir/$name'),
+    ];
+  }
+
+  /// Sources are only searched for a few calls, so a file that cannot be
+  /// read, or a link, is left out instead of recorded as a problem.
+  List<TextFile> _androidSources(String srcDir) {
+    final found = <TextFile>[];
+    void walk(Directory dir, int depth) {
+      if (depth > 32) return;
+      final List<FileSystemEntity> entries;
+      try {
+        entries = dir.listSync(followLinks: false);
+      } on FileSystemException {
+        return;
+      }
+      for (final e in entries) {
+        if (e is Directory) {
+          walk(e, depth + 1);
+        } else if (e is File &&
+            (e.path.endsWith('.kt') || e.path.endsWith('.java'))) {
+          try {
+            if (e.lengthSync() > maxFileBytes) continue;
+            final text = utf8.decode(e.readAsBytesSync(), allowMalformed: true);
+            found.add(TextFile(rel(e.path), text));
+          } on FileSystemException {
+            continue;
+          }
+        }
+      }
+    }
+
+    final dir = Directory(abs(srcDir));
+    if (FileSystemEntity.isDirectorySync(dir.path) &&
+        p.isWithin(realRoot, dir.resolveSymbolicLinksSync())) {
+      walk(dir, 0);
+    }
+    return found..sort((a, b) => a.path.compareTo(b.path));
   }
 
   Set<String> _lprojLocales() {

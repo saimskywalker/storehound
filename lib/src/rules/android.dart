@@ -133,10 +133,10 @@ final _flutterTarget = RegExp(
 );
 final _flutterDefault = RegExp(r'targetSdkVersion\s*(?::\s*Int\s*)?=\s*(\d+)');
 
-/// [source] (a Gradle script) with `//` and `/* */` comments replaced by
+/// [source] (Gradle, Kotlin or Java) with `//` and `/* */` comments replaced by
 /// spaces, line breaks kept, so a match's offset still gives its line in the
 /// original. A commented-out `targetSdk = 34` must not count.
-String _gradleCode(String source) {
+String _withoutComments(String source) {
   final out = StringBuffer();
   var i = 0;
   while (i < source.length) {
@@ -174,7 +174,7 @@ ResolvedTargetSdk resolveTargetSdk(Project project) {
   if (gradle == null) {
     return const ResolvedTargetSdk(null, 'no android/app Gradle script');
   }
-  final code = _gradleCode(gradle.text);
+  final code = _withoutComments(gradle.text);
   final literal = _literalTarget.firstMatch(code);
   if (literal != null) {
     final value = int.tryParse(literal.group(1)!);
@@ -453,14 +453,14 @@ class Android16KbPageSizeRule extends Rule {
     ]) {
       final match = file == null
           ? null
-          : pattern.firstMatch(_gradleCode(file.text));
+          : pattern.firstMatch(_withoutComments(file.text));
       if (match != null) {
         agpFile = file;
         agp = match;
         break;
       }
     }
-    final appCode = _gradleCode(app.text);
+    final appCode = _withoutComments(app.text);
     if (agp != null &&
         _older(agp.group(1)!, const [8, 5, 1]) &&
         !_legacyPackaging.hasMatch(appCode)) {
@@ -480,6 +480,162 @@ class Android16KbPageSizeRule extends Rule {
         'default, and this module builds its own native code.',
         path: app.path,
         line: app.lineOf(ndk),
+      );
+    }
+  }
+}
+
+/// The app does not rely on the edge-to-edge opt-out or on the system bar
+/// colour APIs that Android 15 deprecated.
+class AndroidEdgeToEdgeRule extends Rule {
+  /// Creates the rule.
+  const AndroidEdgeToEdgeRule();
+
+  @override
+  String get id => 'android-edge-to-edge';
+
+  @override
+  String get title =>
+      'The app does not opt out of edge-to-edge or set system bar colours';
+
+  @override
+  RulePlatform get platform => RulePlatform.android;
+
+  @override
+  Severity get defaultSeverity => Severity.warning;
+
+  // The behaviour follows "Edge-to-edge enforcement" and "Deprecated APIs" in
+  // https://developer.android.com/about/versions/15/behavior-changes-15,
+  // "Edge to edge opt-out going away" in
+  // https://developer.android.com/about/versions/16/behavior-changes-16 and
+  // Flutter's migration guide, all linked under `docs`.
+  @override
+  String get why =>
+      'Android 15 draws an app that targets API level 35 edge-to-edge, behind '
+      'the status and navigation bars. '
+      '`android:windowOptOutEdgeToEdgeEnforcement` turned that off, but once '
+      'the app targets API level 36 it is disabled on Android 16 devices, so '
+      'content the opt-out kept clear of the bars ends up under them; '
+      "Flutter's migration guide adds that it might crash the app there. "
+      '`Window.setStatusBarColor`, `setNavigationBarColor` and '
+      '`setNavigationBarDividerColor` are deprecated since API level 35, and '
+      'Play Console lists them under "Your app uses deprecated APIs or '
+      'parameters for edge-to-edge". This rule only reports what your own '
+      'project can fix. The Flutter engine calls the same methods '
+      '(`io.flutter.plugin.platform.PlatformPlugin`), and "Edge-to-edge may '
+      'not display for all users" can also come from the engine '
+      '(flutter/flutter#192921): those notices can stay after this rule '
+      'passes, and nothing in your project removes them.';
+
+  @override
+  String get fix =>
+      'Remove `android:windowOptOutEdgeToEdgeEnforcement` from the styles and '
+      'keep content clear of the bars in Flutter, with `SafeArea`, `Scaffold` '
+      'or `MediaQuery.paddingOf`. To keep the opt-out on Android 15 devices a '
+      'little longer, define the same styles without it in '
+      'res/values-v36/styles.xml (and res/values-night-v36/styles.xml). '
+      'Remove calls that set bar colours and draw the colour behind the bars '
+      'in Flutter instead; for edge-to-edge on older Android versions call '
+      '`SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge)`, or '
+      '`enableEdgeToEdge()` in an activity that extends '
+      '`FlutterFragmentActivity`.';
+
+  @override
+  List<String> get docs => const [
+    'https://developer.android.com/about/versions/16/behavior-changes-16#edge-to-edge',
+    'https://developer.android.com/about/versions/15/behavior-changes-15#edge-to-edge',
+    'https://developer.android.com/reference/android/R.attr#windowOptOutEdgeToEdgeEnforcement',
+    'https://docs.flutter.dev/release/breaking-changes/default-systemuimode-edge-to-edge',
+    'https://github.com/flutter/flutter/issues/192921',
+  ];
+
+  static const _optOut = 'android:windowOptOutEdgeToEdgeEnforcement';
+
+  static final _versionQualifier = RegExp(r'^v(\d+)$');
+
+  /// A call or Kotlin property assignment on a window: `window.statusBarColor
+  /// = …`, `getWindow().setStatusBarColor(…)`.
+  static final _barColor = RegExp(
+    r'\b(?:window|getWindow\s*\(\s*\))\s*(?:\?|!!)?\s*\.\s*(?:'
+    r'set(StatusBar|NavigationBarDivider|NavigationBar)Color\s*\(|'
+    r'(statusBar|navigationBarDivider|navigationBar)Color\s*=(?!=))',
+  );
+
+  /// The qualifiers of [path]'s `values*` directory without the platform
+  /// version, and that version (0 when there is none).
+  static (String, int) _qualifiers(String path) {
+    final parts = path.split('/');
+    final names = parts[parts.length - 2].split('-');
+    final version = _versionQualifier.firstMatch(names.last);
+    if (version == null) return (names.join('-'), 0);
+    return (
+      names.take(names.length - 1).join('-'),
+      int.tryParse(version.group(1)!) ?? 0,
+    );
+  }
+
+  @override
+  Iterable<Finding> check(RuleContext context) sync* {
+    final project = context.project;
+    final target = resolveTargetSdk(project).value;
+    if (target == null || target < 35) return;
+
+    // Per qualifiers and style name, the highest platform version up to
+    // `target` that defines the style: the one a device on that version uses.
+    final effective = <(String, String?), int>{};
+    for (final file in project.androidStyles) {
+      final (qualifiers, version) = _qualifiers(file.path);
+      if (version > target) continue;
+      for (final style in file.root.elements('style')) {
+        final key = (qualifiers, style.attributes['name']);
+        if (version >= (effective[key] ?? 0)) effective[key] = version;
+      }
+    }
+    for (final file in project.androidStyles) {
+      final (qualifiers, version) = _qualifiers(file.path);
+      final optOuts = [
+        for (final style in file.root.elements('style'))
+          if (effective[(qualifiers, style.attributes['name'])] == version)
+            for (final item in style.elements('item'))
+              if (item.attributes['name'] == _optOut &&
+                  item.text.trim().toLowerCase() == 'true')
+                (style.attributes['name'], item.line),
+      ];
+      if (optOuts.isEmpty) continue;
+      final styles = [for (final (name, _) in optOuts) '`$name`'].join(', ');
+      yield finding(
+        target >= 36
+            ? '`$_optOut` (in $styles) is ignored on Android 16 and later '
+                  'because targetSdk is $target; the app is drawn '
+                  'edge-to-edge there.'
+            : '`$_optOut` (in $styles) is a temporary opt-out: it is ignored '
+                  'on Android 16 and later once targetSdk is 36, which Google '
+                  "Play's target API deadline asks for (see "
+                  '`android-target-sdk`).',
+        path: file.path,
+        line: optOuts.first.$2,
+        severity: target >= 36 ? null : Severity.info,
+      );
+    }
+
+    for (final source in project.androidSources) {
+      final matches = _barColor
+          .allMatches(_withoutComments(source.text))
+          .toList();
+      if (matches.isEmpty) continue;
+      final methods = {
+        for (final m in matches)
+          if (m.group(1) ?? m.group(2) case final name?)
+            '`Window.set${name[0].toUpperCase()}${name.substring(1)}Color`',
+      };
+      yield finding(
+        'Calls ${methods.join(', ')}, deprecated since Android 15 (API level '
+        '35). Play Console reports such calls as "deprecated APIs or '
+        'parameters for edge-to-edge"; these are in your project, unlike the '
+        "ones it lists for the Flutter engine's `PlatformPlugin`.",
+        path: source.path,
+        line: source.lineOf(matches.first),
+        severity: Severity.info,
       );
     }
   }

@@ -192,6 +192,20 @@ void main() {
       );
     });
 
+    test('a style opts out of edge-to-edge', () {
+      const styles = 'android/app/src/main/res/values/styles.xml';
+      expect(
+        runMutated({
+          styles: replace(
+            '?android:colorBackground</item>\n',
+            '?android:colorBackground</item>\n'
+                '        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>\n',
+          ),
+        }),
+        [isFinding(severity: Severity.warning, path: styles, line: 11)],
+      );
+    });
+
     test('the OPEN_DOCUMENT query is removed, GET_CONTENT stays', () {
       expect(
         runMutated({
