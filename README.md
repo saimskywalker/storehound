@@ -210,7 +210,7 @@ people you do not know:
 - **No private paths in reports.** Locations are project-relative; no home
   directory, user name or environment variable.
 - **Quoted text cannot steer CI.** A finding can quote a purpose string, so
-  lines that GitHub Actions would run as commands are broken up, and
+  text that GitHub Actions would run as a command is broken up, and
   Markdown output escapes mentions, links and images. Still, look at a
   report before you post it somewhere public.
 

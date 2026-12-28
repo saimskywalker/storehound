@@ -22,9 +22,10 @@ Fixes land on the latest minor release only.
 - Reports contain project-relative paths only. They can quote values from
   your files, such as a purpose string, because that is what a finding is
   about.
-- Text and Markdown reports neutralise lines that GitHub Actions would run
-  as workflow commands, and Markdown reports escape mentions, links and
-  images, because a pull request controls the files being quoted.
+- Reports and error messages neutralise text that GitHub Actions would run
+  as workflow commands (`::error::` and `##[error]`), and Markdown reports
+  escape mentions, links and images, because a pull request controls the
+  files being quoted.
 
 ## Reporting a vulnerability
 

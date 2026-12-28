@@ -10,6 +10,7 @@ import '../domain/rule.dart';
 import '../infrastructure/config_file.dart';
 import '../reporting/ci_reporters.dart';
 import '../reporting/machine_reporters.dart';
+import '../reporting/paths.dart';
 import '../reporting/text_reporter.dart';
 import '../rules/all_rules.dart';
 import '../rules/project_checks.dart';
@@ -111,7 +112,10 @@ int runCli(
   Map<String, String>? environment,
 }) {
   final out = stdoutSink ?? stdout;
-  final err = stderrSink ?? stderr;
+  final errSink = stderrSink ?? stderr;
+  // Error messages quote arguments and configuration values too.
+  void err(String message) =>
+      errSink.writeln(neutraliseWorkflowCommands(message));
   final cwd = p.normalize(p.absolute(workingDir ?? Directory.current.path));
   final env = environment ?? Platform.environment;
   final parser = _parser();
@@ -120,10 +124,7 @@ int runCli(
   try {
     args = parser.parse(arguments);
   } on FormatException catch (e) {
-    err
-      ..writeln(e.message)
-      ..writeln()
-      ..writeln(_usage(parser));
+    err('${e.message}\n\n${_usage(parser)}');
     return ExitCodes.usage;
   }
 
@@ -145,7 +146,7 @@ int runCli(
     }
     // A project check lives in the configuration, which is loaded below.
     if (!explain.startsWith(checkRulePrefix)) {
-      err.writeln('Unknown rule `$explain`. Run --list-rules to see them all.');
+      err('Unknown rule `$explain`. Run --list-rules to see them all.');
       return ExitCodes.usage;
     }
   }
@@ -154,7 +155,7 @@ int runCli(
   if (args.rest.length == 1 && projectArg == '.') {
     projectArg = args.rest.single;
   } else if (args.rest.isNotEmpty) {
-    err.writeln('Unexpected arguments: ${args.rest.join(' ')}');
+    err('Unexpected arguments: ${args.rest.join(' ')}');
     return ExitCodes.usage;
   }
   final root = p.normalize(p.join(cwd, projectArg));
@@ -169,7 +170,7 @@ int runCli(
         knownRules: builtInRules,
       );
     } on ConfigException catch (e) {
-      err.writeln('Invalid configuration: $e');
+      err('Invalid configuration: $e');
       return ExitCodes.usage;
     }
     out.writeln(
@@ -184,7 +185,7 @@ int runCli(
     return ExitCodes.ok;
   }
   if (!Directory(root).existsSync()) {
-    err.writeln('Project directory not found: $root');
+    err('Project directory not found: $root');
     return ExitCodes.usage;
   }
   final looksLikeFlutter =
@@ -192,7 +193,7 @@ int runCli(
       Directory(p.join(root, 'ios')).existsSync() ||
       Directory(p.join(root, 'android')).existsSync();
   if (!looksLikeFlutter) {
-    err.writeln(
+    err(
       '$root has no pubspec.yaml, ios/ or android/; pass the Flutter project '
       'root with --project.',
     );
@@ -208,7 +209,7 @@ int runCli(
       knownRules: builtInRules,
     );
   } on ConfigException catch (e) {
-    err.writeln('Invalid configuration: $e');
+    err('Invalid configuration: $e');
     return ExitCodes.usage;
   }
   if (explain != null) {
@@ -219,7 +220,7 @@ int runCli(
       }
     }
     final name = explain.substring(checkRulePrefix.length);
-    err.writeln(switch (config.source) {
+    err(switch (config.source) {
       null => 'Unknown check `$explain`: no configuration file was found.',
       final source =>
         'Unknown check `$explain`: $source has no `$name` '
@@ -237,7 +238,7 @@ int runCli(
   if (args.option('today') case final value?) {
     today = OptionChecks.calendarDate(value);
     if (today == null) {
-      err.writeln('--today must be a date like 2026-08-31, got "$value".');
+      err('--today must be a date like 2026-08-31, got "$value".');
       return ExitCodes.usage;
     }
   }
@@ -281,12 +282,10 @@ int runCli(
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(rendered.endsWith('\n') ? rendered : '$rendered\n');
     } on FileSystemException catch (e) {
-      err.writeln('Cannot write $output: ${e.message}');
+      err('Cannot write $output: ${e.message}');
       return ExitCodes.usage;
     }
-    err.writeln(
-      '$packageName: ${severityCounts(report)}; report written to $output',
-    );
+    err('$packageName: ${severityCounts(report)}; report written to $output');
   } else {
     out.write(rendered.endsWith('\n') ? rendered : '$rendered\n');
   }

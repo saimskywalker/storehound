@@ -73,9 +73,12 @@ The command line, the rule ids and the `storehound.yaml` keys are unchanged. See
 - Reports no longer contain the Flutter SDK location: the
   `android-target-sdk` message says "from the Flutter SDK" without the path,
   which usually included the user's home directory.
-- Text and Markdown reports break up lines that GitHub Actions would run as
-  workflow commands (`::error`, `::add-mask::`, ...). A purpose string in a
-  pull request could otherwise add fake annotations or hide log output.
+- Reports and error messages break up text that GitHub Actions would run as a
+  workflow command: `::error::`, `::add-mask::`, ... at the start of a line,
+  and the older `##[error]` form anywhere in a line. A purpose string or file
+  name in a pull request could otherwise add fake annotations or hide log
+  output. JSON and SARIF write `##[` with a `\u0023` escape and decode to the
+  original text.
 - Markdown reports escape `@mentions`, links and images in quoted values, so
   a pull request comment cannot ping people or load remote images.
 - The GitHub Action installs its dependencies from the committed

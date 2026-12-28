@@ -55,7 +55,9 @@ String renderJson(PreflightReport report, {String pathPrefix = ''}) {
     ],
     'rules': [for (final r in report.rules) _rule(r)],
   };
-  return const JsonEncoder.withIndent('  ').convert(json);
+  return escapeWorkflowCommandsInJson(
+    const JsonEncoder.withIndent('  ').convert(json),
+  );
 }
 
 String _sarifLevel(Severity s) => switch (s) {
@@ -142,5 +144,7 @@ String renderSarif(PreflightReport report, {String pathPrefix = ''}) {
       },
     ],
   };
-  return const JsonEncoder.withIndent('  ').convert(sarif);
+  return escapeWorkflowCommandsInJson(
+    const JsonEncoder.withIndent('  ').convert(sarif),
+  );
 }
