@@ -86,6 +86,40 @@ void main() {
       );
     });
 
+    test('android_file_picker 2.1.2 brings the query itself', () {
+      List<Finding> withVersion(String version) => runRule(rule, {
+        manifestPath: manifest(),
+        'pubspec.lock': lock(
+          {'file_picker': 'direct main', 'android_file_picker': 'transitive'},
+          versions: {'android_file_picker': version},
+        ),
+      });
+      expect(withVersion('2.1.1'), [isFinding(severity: Severity.error)]);
+      expect(withVersion('2.1.2'), isEmpty);
+      expect(withVersion('2.1.2+1'), isEmpty);
+      expect(withVersion('2.4.1'), isEmpty);
+      expect(
+        runRule(
+          rule,
+          {
+            manifestPath: manifest(),
+            'pubspec.lock': lock(
+              {
+                'file_picker': 'direct main',
+                'android_file_picker': 'transitive',
+                'acme_files': 'direct main',
+              },
+              versions: {'android_file_picker': '2.4.1'},
+            ),
+          },
+          options: {
+            'plugins': ['acme_files'],
+          },
+        ),
+        [isFinding(message: startsWith('acme_files is linked'))],
+      );
+    });
+
     test('a GET_CONTENT-only query is not enough', () {
       expect(
         runRule(rule, {

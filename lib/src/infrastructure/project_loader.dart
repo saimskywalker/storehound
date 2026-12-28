@@ -73,7 +73,7 @@ class _ProjectReader {
   Project read(ProjectPaths paths) {
     _requireConfigured(paths);
     final pubspec = _yaml('pubspec.yaml');
-    final lockedPackages = _lock();
+    final lock = _lock();
 
     final infoPlistPath = paths.infoPlist ?? 'ios/Runner/Info.plist';
     final infoPlist = _plist(infoPlistPath);
@@ -123,7 +123,8 @@ class _ProjectReader {
       root: root,
       problems: List.unmodifiable(problems),
       pubspec: pubspec,
-      lockedPackages: lockedPackages,
+      lockedPackages: lock?.kinds,
+      lockedVersions: lock?.versions ?? const {},
       infoPlist: infoPlist,
       infoPlistPath: infoPlistPath,
       privacyManifest: privacyManifest,
@@ -313,20 +314,27 @@ class _ProjectReader {
     }
   }
 
-  Map<String, DependencyKind>? _lock() {
+  ({Map<String, DependencyKind> kinds, Map<String, String> versions})? _lock() {
     final lock = _yaml('pubspec.lock');
     final packages = lock?['packages'];
     if (packages is! YamlMap) return null;
-    return Map.unmodifiable({
-      for (final MapEntry(:key, :value) in packages.entries)
-        if (key is String && value is YamlMap)
-          key: switch (value['dependency']) {
-            'direct main' => DependencyKind.directMain,
-            'direct dev' => DependencyKind.directDev,
-            'direct overridden' => DependencyKind.directOverridden,
-            _ => DependencyKind.transitive,
-          },
-    });
+    return (
+      kinds: Map.unmodifiable({
+        for (final MapEntry(:key, :value) in packages.entries)
+          if (key is String && value is YamlMap)
+            key: switch (value['dependency']) {
+              'direct main' => DependencyKind.directMain,
+              'direct dev' => DependencyKind.directDev,
+              'direct overridden' => DependencyKind.directOverridden,
+              _ => DependencyKind.transitive,
+            },
+      }),
+      versions: Map.unmodifiable({
+        for (final MapEntry(:key, :value) in packages.entries)
+          if (key is String && value is YamlMap)
+            if (value['version'] case final String version) key: version,
+      }),
+    );
   }
 
   List<String> _defaultEntitlements() => [

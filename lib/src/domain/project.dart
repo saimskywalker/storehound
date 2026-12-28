@@ -129,6 +129,7 @@ class Project {
     this.problems = const [],
     this.pubspec,
     this.lockedPackages,
+    this.lockedVersions = const {},
     this.infoPlist,
     this.infoPlistPath = 'ios/Runner/Info.plist',
     this.privacyManifest,
@@ -162,6 +163,9 @@ class Project {
 
   /// Packages from `pubspec.lock`, when present: name to how it was pulled in.
   final Map<String, DependencyKind>? lockedPackages;
+
+  /// Versions from `pubspec.lock`, by package name.
+  final Map<String, String> lockedVersions;
 
   /// `ios/Runner/Info.plist`.
   final PlistFile? infoPlist;

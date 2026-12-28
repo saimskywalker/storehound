@@ -29,7 +29,8 @@ The command line, the rule ids and the `storehound.yaml` keys are unchanged. See
   Android 16 ignores it, and notes it at 35. It also notes your own calls to
   the system bar colour methods Android 15 deprecated, and says which Play
   Console notices come from the Flutter engine instead.
-- `Project.androidStyles` and `Project.androidSources`, which that rule reads.
+- `Project.androidStyles` and `Project.androidSources`, which that rule reads,
+  and `Project.lockedVersions`.
 - `checkProject` runs the rules on a `Project` snapshot with no I/O, so a
   custom rule can be tested without fixture files. `runPreflight` is
   `loadProject` followed by `checkProject`.
@@ -55,6 +56,9 @@ The command line, the rule ids and the `storehound.yaml` keys are unchanged. See
   256 levels).
 - `--today` and `deadlines[].from` accept only real `YYYY-MM-DD` dates;
   `2026-13-45` was rolled over to a date in 2027.
+- `android-picker-queries` no longer reports `file_picker` when
+  `pubspec.lock` has `android_file_picker` 2.1.2 or newer (`file_picker`
+  13.3.1 and later), which declares the `OPEN_DOCUMENT` query itself.
 - `purpose-string-quality` no longer reports a purpose string in a script
   other than Latin (Japanese, Cyrillic, Arabic, ...) as an error. Its word
   lists are English, so every such string "only restated the permission", even

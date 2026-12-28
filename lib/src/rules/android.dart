@@ -31,11 +31,14 @@ class AndroidPickerQueriesRule extends Rule {
       'visible the picker never opens and the plugin reports that no file '
       'manager exists. It builds, it passes every emulator test, and it is a '
       'permanent failure on the affected devices. Adding a storage permission '
-      'does not help: no file was ever read.';
+      'does not help: no file was ever read. `android_file_picker` 2.1.2, '
+      'which `file_picker` 13.3.1 and later require, declares the query '
+      'itself, so the rule passes when pubspec.lock has it.';
 
   @override
   String get fix =>
-      'Add to AndroidManifest.xml, as a child of <manifest>:\n'
+      'Upgrade to `file_picker` 13.3.1 or later, or add to '
+      'AndroidManifest.xml, as a child of <manifest>:\n'
       '  <queries>\n'
       '    <intent>\n'
       '      <action android:name="android.intent.action.OPEN_DOCUMENT" />\n'
@@ -51,6 +54,7 @@ class AndroidPickerQueriesRule extends Rule {
     'https://developer.android.com/training/package-visibility',
     'https://developer.android.com/training/package-visibility/declaring',
     'https://developer.android.com/reference/android/content/Intent#ACTION_OPEN_DOCUMENT',
+    'https://pub.dev/packages/android_file_picker/changelog#212',
   ];
 
   @override
@@ -67,8 +71,15 @@ class AndroidPickerQueriesRule extends Rule {
     final project = context.project;
     final manifest = project.androidManifest;
     if (manifest == null) return;
+    final android = project.lockedVersions['android_file_picker'];
+    final fixed =
+        android != null &&
+        !Android16KbPageSizeRule._older(
+          android.split(RegExp('[-+]')).first,
+          const [2, 1, 2],
+        );
     final plugins = [
-      'file_picker',
+      if (!fixed) 'file_picker',
       ...(context.options['plugins'] as List? ?? const []).cast<String>(),
     ].where(project.links).toList();
     if (plugins.isEmpty) return;
