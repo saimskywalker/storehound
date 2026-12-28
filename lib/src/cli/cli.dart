@@ -25,7 +25,12 @@ abstract final class ExitCodes {
   /// At least one finding at or above the failure threshold.
   static const findings = 1;
 
-  /// Bad arguments, a bad configuration file, or not a Flutter project.
+  /// The project could not be checked: bad arguments, a bad configuration
+  /// file, a project directory that is missing, unreadable or not a Flutter
+  /// project, or an `--output` file that cannot be written.
+  ///
+  /// A single unreadable file in the project is an `unreadable-file` finding
+  /// instead, since the rest was checked.
   static const usage = 2;
 }
 
@@ -152,6 +157,13 @@ int runCli(
     }
   }
 
+  if (args.rest.firstOrNull == 'release') {
+    err(
+      '`release` is reserved for a future command. To check a folder with '
+      'that name, use --project release or ./release.',
+    );
+    return ExitCodes.usage;
+  }
   var projectArg = args.option('project')!;
   if (args.rest.length == 1 && projectArg == '.') {
     projectArg = args.rest.single;
@@ -185,14 +197,20 @@ int runCli(
     );
     return ExitCodes.ok;
   }
-  if (!Directory(root).existsSync()) {
-    err('Project directory not found: $root');
+  final bool looksLikeFlutter;
+  try {
+    if (!Directory(root).existsSync()) {
+      err('Project directory not found: $root');
+      return ExitCodes.usage;
+    }
+    looksLikeFlutter =
+        File(p.join(root, 'pubspec.yaml')).existsSync() ||
+        Directory(p.join(root, 'ios')).existsSync() ||
+        Directory(p.join(root, 'android')).existsSync();
+  } on FileSystemException catch (e) {
+    err('Cannot read $root: ${e.osError?.message ?? e.message}');
     return ExitCodes.usage;
   }
-  final looksLikeFlutter =
-      File(p.join(root, 'pubspec.yaml')).existsSync() ||
-      Directory(p.join(root, 'ios')).existsSync() ||
-      Directory(p.join(root, 'android')).existsSync();
   if (!looksLikeFlutter) {
     err(
       '$root has no pubspec.yaml, ios/ or android/; pass the Flutter project '
@@ -287,7 +305,7 @@ int runCli(
   } else {
     out.write(rendered.endsWith('\n') ? rendered : '$rendered\n');
   }
-  return report.failed ? ExitCodes.findings : ExitCodes.ok;
+  return report.exitCode;
 }
 
 String _usage(ArgParser parser) =>
@@ -298,5 +316,6 @@ Usage: $packageName [options] [project-dir]
 
 ${parser.usage}
 
-Exit codes: 0 no failing findings, 1 failing findings, 2 usage or configuration error.
+Exit codes: 0 no failing findings, 1 failing findings, 2 could not check
+(bad arguments or configuration, or no readable Flutter project).
 Docs: $repositoryUrl''';

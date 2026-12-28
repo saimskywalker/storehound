@@ -2,7 +2,7 @@
 
 ## 1.0.0
 
-The command line, the rule ids and the `storehound.yaml` keys are unchanged. See "Upgrading to 1.0" in the README for the short version.
+The flags, the rule ids and the `storehound.yaml` keys are unchanged. See "Upgrading to 1.0" in the README for the short version.
 
 ### Breaking
 
@@ -15,6 +15,14 @@ The command line, the rule ids and the `storehound.yaml` keys are unchanged. See
   absolute path or one with `..` is a configuration error (exit code 2).
 - The JSON report's `projectRoot` is now relative to the working directory
   (`.` or, for example, `apps/my_app`) instead of an absolute path.
+- A `storehound.yaml` in the project must be a regular file inside it, up to
+  8 MB. A link that leaves the project was followed, and an error message
+  could quote the file behind it; a broken link was ignored. Both now stop the
+  run with exit code 2. To share a file between projects, name it with
+  `--config`.
+- `storehound release` stops with exit code 2: the word is reserved for a
+  future command. Check a folder with that name with `--project release` or
+  `./release`.
 - Library: `Project` is a read-only snapshot with no I/O. `Project.load` is
   replaced by `loadProject`, and `PreflightConfig.load` by `loadConfigFile`
   (or `resolveConfig`, which also finds the file the way the command line
@@ -41,8 +49,19 @@ The command line, the rule ids and the `storehound.yaml` keys are unchanged. See
   needed to save to an album or on iOS 13) and of `mobile_scanner` (only next
   to `image_picker`, whose gallery its README means).
 
+- JSON report: `exitCode`, and `id` in every finding. `rule` stays and has the
+  same value. The [schema policy](doc/configuration.md#json-report) is written
+  down: new fields can appear without a new `schemaVersion`, so ignore fields
+  you do not know.
+- `PreflightReport.exitCode`.
+
 ### Fixed
 
+- A folder in the project that cannot be entered is one `unreadable-file`
+  error. Before, the run crashed (exit 255), or passed as if the files in it
+  did not exist. A project folder that cannot be entered exits 2.
+- A `package_config.json` or `storehound.yaml` that is a pipe or a device no
+  longer hangs the run.
 - A `paths:` value that points at a file that does not exist is now an
   `unreadable-file` error. Before, the rules that needed the file were
   skipped and the run passed.

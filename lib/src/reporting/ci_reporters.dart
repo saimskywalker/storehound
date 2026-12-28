@@ -150,7 +150,7 @@ String _renderMarkdown(PreflightReport report, String pathPrefix) {
     ..writeln()
     ..writeln(
       'Full report: `$packageName-report` artifact (JSON). Explain a rule: '
-      '`$packageName --explain <rule>`. Exit code: ${report.failed ? 1 : 0}.',
+      '`$packageName --explain <rule>`. Exit code: ${report.exitCode}.',
     );
   return out.toString();
 }

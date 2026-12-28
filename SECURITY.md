@@ -15,6 +15,8 @@ Fixes land on the latest minor release only.
   `android/app/src` inside the project directory, and the Flutter SDK source
   that sets `flutter.targetSdkVersion`. It does not follow a symbolic link
   out of the project, and does not read special files or files over 8 MB.
+  The same goes for `storehound.yaml` in the project; a file you name with
+  `--config` may be anywhere.
 - One exception reads above the project. A pub workspace member
   (`resolution: workspace`) has no `pubspec.lock` of its own, so storehound
   looks at the `pubspec.yaml` files in the folders above, up to the first one
@@ -25,7 +27,7 @@ Fixes land on the latest minor release only.
 - It makes no network requests and sends no telemetry.
   `test/architecture_test.dart` fails if code that opens a connection is
   added.
-- It writes only the report you ask for with `--output`.
+- Running checks writes only the report you ask for with `--output`.
 - Reports contain project-relative paths only. They can quote values from
   your files, such as a purpose string, because that is what a finding is
   about.

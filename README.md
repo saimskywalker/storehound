@@ -41,7 +41,7 @@ storehound                            # or: dart run storehound
 |:---:|---|
 | `0` | No finding at or above `--fail-on` (default `error`) |
 | `1` | At least one finding at or above `--fail-on` |
-| `2` | Bad arguments, an invalid `storehound.yaml`, or not a Flutter project |
+| `2` | Could not check: bad arguments, an invalid `storehound.yaml`, or no readable Flutter project |
 
 A key that a plugin needs in every app is an error. A key its README asks
 for only for one feature, like the microphone for recording video, is a
@@ -191,7 +191,7 @@ repos:
 | `--format` | For |
 |---|---|
 | `text` (default) | A terminal. `--brief` drops the why/fix text. |
-| `json` | Scripts. Stable schema, `schemaVersion: 1`. |
+| `json` | Scripts. [Stable schema](https://github.com/saimskywalker/storehound/blob/main/doc/configuration.md#json-report), `schemaVersion: 1`. |
 | `sarif` | GitHub code scanning and other SARIF viewers. |
 | `markdown` | `$GITHUB_STEP_SUMMARY` or a [pull request comment](https://github.com/saimskywalker/storehound/blob/main/doc/pr-comment.md). |
 | `github` | Annotations on the pull request diff. |
@@ -207,8 +207,8 @@ people you do not know:
   `flutter.targetSdkVersion` and, for a pub workspace member, the
   [lock file and package graph](https://github.com/saimskywalker/storehound/blob/main/SECURITY.md)
   of the workspace that lists it. It does not follow a symbolic link out of the
-  project, and `paths:` cannot point outside it. It writes only the
-  `--output` file.
+  project, and `paths:` cannot point outside it. Running checks
+  writes only the `--output` file.
 - **No private paths in reports.** Locations are project-relative; no home
   directory, user name or environment variable.
 - **Quoted text cannot steer CI.** A finding can quote a purpose string, so
@@ -244,7 +244,11 @@ Rule ids, flags and `storehound.yaml` keys are unchanged. What changed:
   warning` or `info`.
 - `paths:` must stay inside the project, and a path that does not exist is
   reported instead of silently skipping rules.
-- JSON `projectRoot` is relative (`.` or `apps/my_app`).
+- `storehound.yaml` may not be a link out of the project; use `--config`.
+- `storehound release` is reserved. Check a folder with that name with
+  `--project release`.
+- JSON `projectRoot` is relative (`.` or `apps/my_app`), and findings have an
+  `id` next to `rule`.
 - Library: `Project.load` → `loadProject`, `PreflightConfig.load` →
   `loadConfigFile` or `resolveConfig`.
 

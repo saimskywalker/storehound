@@ -17,6 +17,7 @@ Map<String, Object?> _rule(Rule r) => {
 };
 
 Map<String, Object?> _finding(Finding f, String prefix) => {
+  'id': f.ruleId,
   'rule': f.ruleId,
   'severity': f.severity.name,
   'message': f.message,
@@ -26,22 +27,27 @@ Map<String, Object?> _finding(Finding f, String prefix) => {
 
 /// Renders the report as a stable JSON document (schema version 1).
 ///
+/// The version is raised when a field is removed, renamed or changes meaning.
+/// New fields can appear without that, so readers ignore keys they do not
+/// know. A finding's `rule` repeats its `id`.
+///
 /// Paths are relative to the working directory the tool ran in, like the
 /// text output, so they can be opened directly.
 String renderJson(PreflightReport report, {String pathPrefix = ''}) {
   final json = {
     'schemaVersion': 1,
     'tool': {'name': packageName, 'version': packageVersion},
-    // Relative, like every path in the report: an absolute path would put
-    // the user name and home directory into uploaded CI artifacts.
-    'projectRoot': pathPrefix.isEmpty ? '.' : pathPrefix,
-    'failOn': report.failOn?.name,
-    'failed': report.failed,
+    'exitCode': report.exitCode,
     'summary': {
       for (final s in Severity.values) s.name: report.count(s),
       'suppressed': report.suppressed.length,
     },
     'findings': [for (final f in report.findings) _finding(f, pathPrefix)],
+    // Relative, like every path in the report: an absolute path would put
+    // the user name and home directory into uploaded CI artifacts.
+    'projectRoot': pathPrefix.isEmpty ? '.' : pathPrefix,
+    'failOn': report.failOn?.name,
+    'failed': report.failed,
     'suppressed': [
       for (final s in report.suppressed)
         {..._finding(s.finding, pathPrefix), 'reason': s.entry.reason},
