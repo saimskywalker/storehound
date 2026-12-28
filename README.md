@@ -41,7 +41,7 @@ storehound                            # or: dart run storehound
 |:---:|---|
 | `0` | No finding at or above `--fail-on` (default `error`) |
 | `1` | At least one finding at or above `--fail-on` |
-| `2` | Bad arguments, an invalid `storehound.yaml`, or not a Flutter project |
+| `2` | Could not check: bad arguments, an invalid `storehound.yaml`, or no readable Flutter project |
 
 A key that a plugin needs in every app is an error. A key its README asks
 for only for one feature, like the microphone for recording video, is a
@@ -50,7 +50,7 @@ why it matters, how to fix it, and links Apple's or Google's documentation.
 
 ## What it checks
 
-15 rules, each built on a public Apple or Google source.
+16 rules, each built on a public Apple or Google source.
 `storehound --explain <rule-id>` prints the reason, the fix, the options and
 the links for one rule, and
 [doc/rules.md](https://github.com/saimskywalker/storehound/blob/main/doc/rules.md) maps each rule to the store message it
@@ -85,6 +85,7 @@ You can change any rule's severity in `storehound.yaml`.
 |---|:---:|---|
 | `android-target-sdk` | ![error](https://img.shields.io/badge/-error-d73a4a) | `targetSdk` below Google Play's current deadline |
 | `android-16kb-page-size` | ![warning](https://img.shields.io/badge/-warning-bf8700) | A build toolchain without 16 KB page-size support |
+| `android-edge-to-edge` | ![warning](https://img.shields.io/badge/-warning-bf8700) | An edge-to-edge opt-out Android 16 ignores; your own calls to the bar colour APIs Play Console reports as deprecated |
 | `android-picker-queries` | ![error](https://img.shields.io/badge/-error-d73a4a) | `file_picker` without an `OPEN_DOCUMENT` `<queries>` entry |
 
 ### Both
@@ -93,7 +94,8 @@ You can change any rule's severity in `storehound.yaml`.
 |---|:---:|---|
 | `unreadable-file` | ![error](https://img.shields.io/badge/-error-d73a4a) | A config file that does not parse, so the other rules would silently pass |
 
-It reads configuration files only. It does not see your binary, your store
+It reads configuration files, and searches `android/app/src` for the system
+bar colour calls. It does not see your binary, your store
 listing or how the app behaves, so a clean run means "none of these known
 mistakes", not "approved" ([FAQ](https://github.com/saimskywalker/storehound/blob/main/doc/faq.md)).
 
@@ -189,7 +191,7 @@ repos:
 | `--format` | For |
 |---|---|
 | `text` (default) | A terminal. `--brief` drops the why/fix text. |
-| `json` | Scripts. Stable schema, `schemaVersion: 1`. |
+| `json` | Scripts. [Stable schema](https://github.com/saimskywalker/storehound/blob/main/doc/configuration.md#json-report), `schemaVersion: 1`. |
 | `sarif` | GitHub code scanning and other SARIF viewers. |
 | `markdown` | `$GITHUB_STEP_SUMMARY` or a [pull request comment](https://github.com/saimskywalker/storehound/blob/main/doc/pr-comment.md). |
 | `github` | Annotations on the pull request diff. |
@@ -202,13 +204,15 @@ people you do not know:
 - **Offline.** No network requests, no telemetry, no update check. A test
   fails the build if code that opens a connection is added.
 - **Reads only inside the project**, plus the Flutter SDK source that sets
-  `flutter.targetSdkVersion`. It does not follow a symbolic link out of the
-  project, and `paths:` cannot point outside it. It writes only the
-  `--output` file.
+  `flutter.targetSdkVersion` and, for a pub workspace member, the
+  [lock file and package graph](https://github.com/saimskywalker/storehound/blob/main/SECURITY.md)
+  of the workspace that lists it. It does not follow a symbolic link out of the
+  project, and `paths:` cannot point outside it. Running checks
+  writes only the `--output` file.
 - **No private paths in reports.** Locations are project-relative; no home
   directory, user name or environment variable.
 - **Quoted text cannot steer CI.** A finding can quote a purpose string, so
-  lines that GitHub Actions would run as commands are broken up, and
+  text that GitHub Actions would run as a command is broken up, and
   Markdown output escapes mentions, links and images. Still, look at a
   report before you post it somewhere public.
 
@@ -229,15 +233,22 @@ void main() => print(renderText(runPreflight('path/to/flutter_app')));
 
 ## Upgrading to 1.0
 
-Rules, flags and `storehound.yaml` keys are unchanged. What changed:
+Rule ids, flags and `storehound.yaml` keys are unchanged. What changed:
 
 - Rename `imaji_store_preflight.yaml` to `storehound.yaml`; the old name now
   stops the run with exit code `2` instead of being read. The
   `imaji_store_preflight` command is gone.
 - The Action is `saimskywalker/storehound@v1`.
+- New rule `android-edge-to-edge` and a photo library warning for `gal`. They
+  report warnings and notes, so a run fails on them only with `fail_on:
+  warning` or `info`.
 - `paths:` must stay inside the project, and a path that does not exist is
   reported instead of silently skipping rules.
-- JSON `projectRoot` is relative (`.` or `apps/my_app`).
+- `storehound.yaml` may not be a link out of the project; use `--config`.
+- `storehound release` is reserved. Check a folder with that name with
+  `--project release`.
+- JSON `projectRoot` is relative (`.` or `apps/my_app`), and findings have an
+  `id` next to `rule`.
 - Library: `Project.load` → `loadProject`, `PreflightConfig.load` →
   `loadConfigFile` or `resolveConfig`.
 

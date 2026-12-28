@@ -119,8 +119,8 @@ Stop and ask the person you work for to provide them:
   the issue.
 - Never change what users depend on: rule `id`s and `check:<name>` ids,
   `storehound.yaml` keys,
-  CLI flags, exit codes (0 clean, 1 findings, 2 usage or configuration
-  problem), and the JSON and SARIF output.
+  CLI flags, exit codes (0 clean, 1 findings, 2 could not
+  check), and the JSON and SARIF output.
 - Never bump the version in `pubspec.yaml`, edit a released `CHANGELOG.md`
   section, publish, tag or release. Add your entry at the top of
   `CHANGELOG.md` under `## Unreleased` (create the heading if it is missing).

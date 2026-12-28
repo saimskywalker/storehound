@@ -53,6 +53,8 @@ What it covers:
   `<queries>` entries for both `OPEN_DOCUMENT` and `GET_CONTENT`.
 - **A bundled `PrivacyInfo.xcprivacy`** declaring what Firebase Analytics,
   Crashlytics and Messaging collect, plus four required-reason APIs.
+- **Edge-to-edge styles** in `res/values` and `res/values-night`, as
+  `flutter create` writes them, without the opt-out attribute.
 - **Two ARB locales** (`en`, `pt_BR`) under `lib/l10n/arb` (set in
   `l10n.yaml`), listed in `CFBundleLocalizations` as `en` and `pt-BR`.
 - **`audio` and `remote-notification` background modes**, each justified

@@ -150,7 +150,7 @@ String _renderMarkdown(PreflightReport report, String pathPrefix) {
     ..writeln()
     ..writeln(
       'Full report: `$packageName-report` artifact (JSON). Explain a rule: '
-      '`$packageName --explain <rule>`. Exit code: ${report.failed ? 1 : 0}.',
+      '`$packageName --explain <rule>`. Exit code: ${report.exitCode}.',
     );
   return out.toString();
 }
@@ -160,8 +160,9 @@ String _renderMarkdown(PreflightReport report, String pathPrefix) {
 /// then a notice saying how many were left out.
 String renderGithub(PreflightReport report, {String pathPrefix = ''}) {
   // Escaping as in @actions/core (toolkit/packages/core/src/command.ts).
-  String data(String s) =>
-      s.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+  String data(String s) => neutraliseWorkflowCommands(
+    s,
+  ).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
   String property(String s) =>
       data(s).replaceAll(':', '%3A').replaceAll(',', '%2C');
   String path(Finding f) => displayPath(pathPrefix, f.path ?? 'pubspec.yaml');

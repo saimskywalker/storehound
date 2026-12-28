@@ -878,6 +878,7 @@ rules:
 
       final json = jsonDecode(renderJson(report)) as Map<String, Object?>;
       expect((json['findings']! as List).first, {
+        'id': 'check:no-backup',
         'rule': 'check:no-backup',
         'severity': 'error',
         'message':

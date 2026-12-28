@@ -34,8 +34,12 @@ $body
 ''';
 
 /// A `pubspec.lock` listing [packages] (name to dependency kind, e.g.
-/// `direct main`, `direct dev`, `transitive`).
-String lock(Map<String, String> packages) {
+/// `direct main`, `direct dev`, `transitive`), each at version 1.0.0 unless
+/// [versions] says otherwise.
+String lock(
+  Map<String, String> packages, {
+  Map<String, String> versions = const {},
+}) {
   final out = StringBuffer('packages:\n');
   for (final MapEntry(key: name, value: kind) in packages.entries) {
     out
@@ -45,7 +49,7 @@ String lock(Map<String, String> packages) {
       ..writeln('      name: $name')
       ..writeln('      url: "https://pub.dev"')
       ..writeln('    source: hosted')
-      ..writeln('    version: "1.0.0"');
+      ..writeln('    version: "${versions[name] ?? '1.0.0'}"');
   }
   out.writeln('sdks:\n  dart: ">=3.8.0 <4.0.0"');
   return out.toString();

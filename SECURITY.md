@@ -11,20 +11,30 @@ Fixes land on the latest minor release only.
 
 ## What storehound does with your project
 
-- It reads store-facing files inside the project directory, and the Flutter
-  SDK source that sets `flutter.targetSdkVersion`. It does not follow a
-  symbolic link out of the project, and does not read special files or files
-  over 8 MB.
+- It reads store-facing files and the Kotlin and Java files in
+  `android/app/src` inside the project directory, and the Flutter SDK source
+  that sets `flutter.targetSdkVersion`. It does not follow a symbolic link
+  out of the project, and does not read special files or files over 8 MB.
+  The same goes for `storehound.yaml` in the project; a file you name with
+  `--config` may be anywhere.
+- One exception reads above the project. A pub workspace member
+  (`resolution: workspace`) has no `pubspec.lock` of its own, so storehound
+  looks at the `pubspec.yaml` files in the folders above, up to the first one
+  that is not a workspace member. If its `workspace:` list leads to this
+  project, it reads `pubspec.lock` and `.dart_tool/package_graph.json` next
+  to it; otherwise nothing more. Symbolic links are refused, and only package
+  names, versions and dependencies are used, never quoted from there.
 - It makes no network requests and sends no telemetry.
   `test/architecture_test.dart` fails if code that opens a connection is
   added.
-- It writes only the report you ask for with `--output`.
+- Running checks writes only the report you ask for with `--output`.
 - Reports contain project-relative paths only. They can quote values from
   your files, such as a purpose string, because that is what a finding is
   about.
-- Text and Markdown reports neutralise lines that GitHub Actions would run
-  as workflow commands, and Markdown reports escape mentions, links and
-  images, because a pull request controls the files being quoted.
+- Reports and error messages neutralise text that GitHub Actions would run
+  as workflow commands (`::error::` and `##[error]`), and Markdown reports
+  escape mentions, links and images, because a pull request controls the
+  files being quoted.
 
 ## Reporting a vulnerability
 

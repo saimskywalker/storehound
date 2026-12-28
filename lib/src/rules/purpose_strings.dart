@@ -121,7 +121,8 @@ class PurposeStringMissingRule extends Rule {
       for (final entry in row.keys) {
         if (entry.level == KeyLevel.required) {
           needs.putIfAbsent(entry.key, () => []).add(plugin);
-        } else {
+        } else if (entry.withPlugin == null ||
+            project.links(entry.withPlugin!)) {
           conditional.putIfAbsent(entry.key, () => []).add((
             plugin,
             entry,
@@ -330,6 +331,8 @@ class PurposeStringQualityRule extends Rule {
     r'\b(todo|fixme|tbd|lorem|placeholder|usage description)\b',
     caseSensitive: false,
   );
+  static final _latinLetter = RegExp(r'\p{Script=Latin}', unicode: true);
+  static final _letter = RegExp(r'\p{L}', unicode: true);
   static final _camel = RegExp('[A-Z][a-z]+');
 
   /// Words that describe [key]'s permission itself.
@@ -343,6 +346,60 @@ class PurposeStringQualityRule extends Rule {
         .map((m) => m.group(0)!.toLowerCase());
     return {...?permissionVocabulary[key], ...derived};
   }
+
+  /// Whether most letters of [text] are from a script the English word lists
+  /// say nothing about, such as Japanese or Cyrillic.
+  static bool _otherScript(String text) {
+    final letters = text.replaceAll(_variable, '');
+    return _latinLetter.allMatches(letters).length * 2 <
+        _letter.allMatches(letters).length;
+  }
+
+  static final _anyWord = RegExp(r"\p{L}[\p{L}\p{M}'’]*", unicode: true);
+
+  static final _sentenceEnd = RegExp(r'[.!?;\n]');
+
+  /// Whether [text] is recognisably English: at least one word in five, of
+  /// the whole text or of a sentence with two such words, is one of
+  /// [purposeFiller], which is mostly English function words. Single letters
+  /// do not count, since `a` and `i` are words in many languages.
+  ///
+  /// Checked against the purpose strings of seven open-source iOS apps and
+  /// the examples of published Flutter plugins: of the strings with four or
+  /// more words, this misses 1 of 80 English ones and takes 6 of 922 in 20
+  /// other languages for English.
+  static bool _isEnglish(String text) {
+    bool enough(String part, {required int atLeast}) {
+      final words = [
+        for (final m in _anyWord.allMatches(part))
+          m.group(0)!.replaceAll('’', "'"),
+      ];
+      final function = words
+          .where((w) => w.length > 1 && purposeFiller.contains(w))
+          .length;
+      return function >= atLeast && function * 5 >= words.length;
+    }
+
+    final lower = text.replaceAll(_variable, ' ').toLowerCase();
+    return enough(lower, atLeast: 1) ||
+        lower.split(_sentenceEnd).any((s) => enough(s, atLeast: 2));
+  }
+
+  /// Average letters in an English word. [_isTooShort] uses it to compare
+  /// lengths with languages that put more into one word.
+  static const _lettersPerWord = 5;
+
+  /// Whether [text], of [wordCount] words, is below [minWords]. In a
+  /// language other than English it must also have fewer letters than that
+  /// many English words.
+  static bool _isTooShort(
+    String text,
+    int wordCount,
+    int minWords, {
+    required bool english,
+  }) =>
+      wordCount < minWords &&
+      (english || _letter.allMatches(text).length < minWords * _lettersPerWord);
 
   /// The words of [text] that say something beyond the permission itself.
   static Set<String> contentWords(
@@ -382,6 +439,8 @@ class PurposeStringQualityRule extends Rule {
           .cast<String>()
           .map((m) => m.toLowerCase()),
     ];
+    // Someone who lists markers for their language wants them looked for.
+    final ownMarkers = markers.length > exampleMarkers.length;
     final appNameWords = <String>{
       for (final name in [
         root.string('CFBundleDisplayName'),
@@ -421,12 +480,14 @@ class PurposeStringQualityRule extends Rule {
       }
       final lower = text.toLowerCase().replaceAll('’', "'");
       final declared = linkedOnly.containsKey(key);
+      final otherScript = _otherScript(text);
+      if (otherScript && !declared) continue;
       final saysUnused =
           _unused.hasMatch(lower) || unusedMarkers.any(lower.contains);
       final givesReason = _keyReason.hasMatch(lower);
       final givesExample = markers.any(lower.contains);
       final content = contentWords(text, key, appNameWords);
-      if (content.length < 2) {
+      if (!otherScript && content.length < 2) {
         yield finding(
           declared || saysUnused
               ? '`$key` is too short for a key the app does not use; say '
@@ -485,14 +546,17 @@ class PurposeStringQualityRule extends Rule {
         continue;
       }
       final problems = <String>[];
-      final wordCount = _word.allMatches(text.toLowerCase()).length;
-      if (wordCount < minWords) {
+      final english = _isEnglish(text);
+      final wordCount = english
+          ? _word.allMatches(lower).length
+          : _anyWord.allMatches(text).length;
+      if (_isTooShort(text, wordCount, minWords, english: english)) {
         problems.add(
           'is $wordCount words, too short to name a feature and '
           'give an example (minimum $minWords)',
         );
       }
-      if (requireExample && !givesExample) {
+      if (requireExample && !givesExample && (english || ownMarkers)) {
         problems.add('gives no example ("for example", "such as", …)');
       }
       if (problems.isNotEmpty) {

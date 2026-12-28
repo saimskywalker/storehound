@@ -2,8 +2,7 @@
 
 ## 1.0.0
 
-The command line, the rules, their ids and the `storehound.yaml` keys are
-unchanged. See "Upgrading to 1.0" in the README for the short version.
+The flags, the rule ids and the `storehound.yaml` keys are unchanged. See "Upgrading to 1.0" in the README for the short version.
 
 ### Breaking
 
@@ -16,6 +15,14 @@ unchanged. See "Upgrading to 1.0" in the README for the short version.
   absolute path or one with `..` is a configuration error (exit code 2).
 - The JSON report's `projectRoot` is now relative to the working directory
   (`.` or, for example, `apps/my_app`) instead of an absolute path.
+- A `storehound.yaml` in the project must be a regular file inside it, up to
+  8 MB. A link that leaves the project was followed, and an error message
+  could quote the file behind it; a broken link was ignored. Both now stop the
+  run with exit code 2. To share a file between projects, name it with
+  `--config`.
+- `storehound release` stops with exit code 2: the word is reserved for a
+  future command. Check a folder with that name with `--project release` or
+  `./release`.
 - Library: `Project` is a read-only snapshot with no I/O. `Project.load` is
   replaced by `loadProject`, and `PreflightConfig.load` by `loadConfigFile`
   (or `resolveConfig`, which also finds the file the way the command line
@@ -25,15 +32,36 @@ unchanged. See "Upgrading to 1.0" in the README for the short version.
 
 ### Added
 
+- Rule `android-edge-to-edge`: warns about
+  `windowOptOutEdgeToEdgeEnforcement` with `targetSdk` 36 or higher, where
+  Android 16 ignores it, and notes it at 35. It also notes your own calls to
+  the system bar colour methods Android 15 deprecated, and says which Play
+  Console notices come from the Flutter engine instead.
+- `Project.androidStyles` and `Project.androidSources`, which that rule reads,
+  `Project.lockedVersions` and `Project.linkedPackagesNote`.
 - `checkProject` runs the rules on a `Project` snapshot with no I/O, so a
   custom rule can be tested without fixture files. `runPreflight` is
   `loadProject` followed by `checkProject`.
 - The plist and XML value types (`PlistDict`, `PlistString`, `XmlNode`, ...)
   are exported, so a custom rule can name them.
 - `PreflightConfig.withFailOn` and `OptionChecks.calendarDate`.
+- `purpose-string-missing` knows the photo library key of `gal` (a warning:
+  needed to save to an album or on iOS 13) and of `mobile_scanner` (only next
+  to `image_picker`, whose gallery its README means).
+
+- JSON report: `exitCode`, and `id` in every finding. `rule` stays and has the
+  same value. The [schema policy](doc/configuration.md#json-report) is written
+  down: new fields can appear without a new `schemaVersion`, so ignore fields
+  you do not know.
+- `PreflightReport.exitCode`.
 
 ### Fixed
 
+- A folder in the project that cannot be entered is one `unreadable-file`
+  error. Before, the run crashed (exit 255), or passed as if the files in it
+  did not exist. A project folder that cannot be entered exits 2.
+- A `package_config.json` or `storehound.yaml` that is a pipe or a device no
+  longer hangs the run.
 - A `paths:` value that points at a file that does not exist is now an
   `unreadable-file` error. Before, the rules that needed the file were
   skipped and the run passed.
@@ -47,19 +75,39 @@ unchanged. See "Upgrading to 1.0" in the README for the short version.
   256 levels).
 - `--today` and `deadlines[].from` accept only real `YYYY-MM-DD` dates;
   `2026-13-45` was rolled over to a date in 2027.
+- A pub workspace member has no `pubspec.lock`, so plugins that other packages
+  pull in were missed without a word. They are now read from the workspace's
+  lock file and package graph, without the plugins of other members. When
+  `flutter pub get` has not run, a note on stderr says what was not checked.
+- `android-picker-queries` no longer reports `file_picker` when
+  `pubspec.lock` has `android_file_picker` 2.1.2 or newer (`file_picker`
+  13.3.1 and later), which declares the `OPEN_DOCUMENT` query itself.
+- `purpose-string-quality` no longer reports a purpose string in a script
+  other than Latin (Japanese, Cyrillic, Arabic, ...) as an error. Its word
+  lists are English, so every such string "only restated the permission", even
+  one listed under `linked_only`.
+- `purpose-string-quality` looks for an example ("for example", "such as") only
+  in text it recognises as English, or when `extra_example_markers` is set. A
+  good string in Indonesian, Spanish or German no longer "gives no example".
+  In other languages a string with few but long words is not too short.
 - A YAML option that uses aliases to expand to more than 10,000 values is a
   configuration error instead of using gigabytes of memory.
 - A project folder whose name starts with `..` (like `..apps`) keeps its
   path prefix in reports.
+- SARIF locations are percent-encoded, as the format requires. A space, `#`,
+  `%` or non-ASCII character in a path could make code scanning miss the file.
 
 ### Security and privacy
 
 - Reports no longer contain the Flutter SDK location: the
   `android-target-sdk` message says "from the Flutter SDK" without the path,
   which usually included the user's home directory.
-- Text and Markdown reports break up lines that GitHub Actions would run as
-  workflow commands (`::error`, `::add-mask::`, ...). A purpose string in a
-  pull request could otherwise add fake annotations or hide log output.
+- Reports and error messages break up text that GitHub Actions would run as a
+  workflow command: `::error::`, `::add-mask::`, ... at the start of a line,
+  and the older `##[error]` form anywhere in a line. A purpose string or file
+  name in a pull request could otherwise add fake annotations or hide log
+  output. JSON and SARIF write `##[` with a `\u0023` escape and decode to the
+  original text.
 - Markdown reports escape `@mentions`, links and images in quoted values, so
   a pull request comment cannot ping people or load remote images.
 - The GitHub Action installs its dependencies from the committed

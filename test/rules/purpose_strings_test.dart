@@ -138,6 +138,77 @@ void main() {
       );
     });
 
+    test('gal asks for the photo library key only for albums or iOS 13', () {
+      const add = 'NSPhotoLibraryAddUsageDescription';
+      const library = 'NSPhotoLibraryUsageDescription';
+      List<Finding> withKeys(String keys) => runRule(rule, {
+        info: infoPlist(keys),
+        'pubspec.lock': lockOf(['gal']),
+      });
+
+      expect(withKeys(key(add, 'x')), [
+        isFinding(
+          severity: Severity.warning,
+          message:
+              '`$library` is missing; gal needs it only if you save to an '
+              'album or support iOS 13 (gal README, "iOS Setup").',
+        ),
+      ]);
+      expect(withKeys(key(add, 'x') + key(library, 'x')), isEmpty);
+      expect(
+        runRule(rule, {
+          info: infoPlist(key(add, 'x')),
+          'pubspec.lock': lockOf(['gal', 'photo_manager']),
+        }),
+        [
+          isFinding(
+            severity: Severity.error,
+            message: '`$library` is missing, but photo_manager needs it.',
+          ),
+        ],
+      );
+    });
+
+    test('mobile_scanner asks for the photo library key only next to '
+        'image_picker', () {
+      const camera = 'NSCameraUsageDescription';
+      const library = 'NSPhotoLibraryUsageDescription';
+      List<Finding> linking(
+        List<String> plugins, {
+        Map<String, Object?> options = const {},
+      }) => runRule(rule, {
+        info: infoPlist(key(camera, 'x') + key(microphone, 'x')),
+        'pubspec.lock': lockOf(plugins),
+      }, options: options);
+
+      expect(linking(['mobile_scanner']), isEmpty);
+      expect(linking(['mobile_scanner', 'image_picker']), [
+        isFinding(
+          severity: Severity.error,
+          message: '`$library` is missing, but image_picker needs it.',
+        ),
+      ]);
+      expect(
+        linking(
+          ['mobile_scanner', 'image_picker'],
+          options: {
+            'required_by_plugin': {
+              'image_picker': [camera],
+            },
+          },
+        ),
+        [
+          isFinding(
+            severity: Severity.warning,
+            message:
+                '`$library` is missing; mobile_scanner needs it only if you '
+                'scan codes from the gallery with image_picker '
+                '(mobile_scanner README, "iOS").',
+          ),
+        ],
+      );
+    });
+
     test('a plugin that requires the key makes it an error', () {
       expect(
         runRule(rule, {
@@ -203,7 +274,11 @@ void main() {
             for (final k in row.keys)
               if (k.level == KeyLevel.conditional) '$plugin ${k.key}',
         ],
-        ['image_picker $microphone'],
+        [
+          'image_picker $microphone',
+          'mobile_scanner NSPhotoLibraryUsageDescription',
+          'gal NSPhotoLibraryUsageDescription',
+        ],
       );
     });
   });
@@ -369,6 +444,131 @@ void main() {
       Map<String, Object?> options = const {},
     }) => runRule(rule, {info: infoPlist(key(name, value))}, options: options);
 
+    test('a string in another script is not judged by English wording', () {
+      const camera = 'NSCameraUsageDescription';
+      List<Finding> check(
+        String text, {
+        Map<String, Object?> options = const {},
+        List<String> plugins = const ['camera'],
+      }) => runRule(const PurposeStringQualityRule(), {
+        info: infoPlist(key(camera, text)),
+        'pubspec.lock': lockOf(plugins),
+      }, options: options);
+
+      const linkedOnly = {
+        'linked_only': {camera: 'The scanner SDK references the API.'},
+      };
+      const unused = 'このアプリはカメラを使用しません。SDKが参照しています。';
+      expect(check('商品のバーコードを読み取ります。例えば棚札のコードです。'), isEmpty);
+      expect(check('Камера считывает штрихкоды, например на полке.'), isEmpty);
+      expect(check(unused, options: linkedOnly, plugins: []), isEmpty);
+      expect(check(unused, options: linkedOnly), [
+        isFinding(message: contains('camera is linked')),
+      ]);
+      expect(check('TODO カメラ'), [
+        isFinding(message: contains('is a placeholder')),
+      ]);
+      expect(check('Camera access'), [
+        isFinding(message: contains('only restates the permission')),
+      ]);
+    });
+
+    group('a language the English word lists do not cover', () {
+      const camera = 'NSCameraUsageDescription';
+      for (final (language, good, bad) in [
+        (
+          'Indonesian',
+          'Kamera memindai kode batang produk di katalog, misalnya kode pada '
+              'label rak di toko kami.',
+          'Kamera diperlukan aplikasi.',
+        ),
+        (
+          'Spanish',
+          'La cámara escanea los códigos de barras del catálogo, por ejemplo '
+              'el de la etiqueta de un estante.',
+          'Acceso a la cámara necesario.',
+        ),
+        (
+          'French',
+          "L'appareil photo scanne les codes-barres du catalogue, par exemple "
+              "celui d'une étiquette en rayon.",
+          "Accès à l'appareil photo requis.",
+        ),
+        (
+          'German',
+          'Die Kamera scannt Barcodes im Katalog, zum Beispiel den Code auf '
+              'einem Regaletikett in unserem Laden.',
+          'Kamerazugriff wird benötigt.',
+        ),
+      ]) {
+        test('$language: a good string passes, a bare one does not', () {
+          expect(check(camera, good), isEmpty);
+          expect(check(camera, bad), [
+            isFinding(
+              severity: Severity.warning,
+              message: allOf(
+                contains('too short to name a feature'),
+                isNot(contains('gives no example')),
+              ),
+            ),
+          ]);
+        });
+      }
+
+      test('few long words are not too short', () {
+        expect(
+          check(
+            camera,
+            'Ürün barkodlarını taramak için kullanılır, örneğin raf '
+            'etiketlerini.',
+          ),
+          isEmpty,
+        );
+        expect(
+          check(
+            camera,
+            'Tuotteiden viivakoodien skannaamiseen, esimerkiksi '
+            'hyllynreunalapuista.',
+          ),
+          isEmpty,
+        );
+      });
+
+      test('one word is an error in any language', () {
+        expect(check(camera, 'Kamera'), [isFinding(severity: Severity.error)]);
+      });
+
+      test('configured markers ask for an example in that language', () {
+        const options = {
+          'extra_example_markers': ['misalnya'],
+        };
+        const text =
+            'Kamera memindai kode batang produk di katalog toko kami setiap '
+            'hari';
+        expect(check(camera, text), isEmpty);
+        expect(check(camera, text, options: options), [
+          isFinding(message: contains('gives no example')),
+        ]);
+        expect(
+          check(camera, '$text, misalnya label rak.', options: options),
+          isEmpty,
+        );
+      });
+
+      test('English without an example is still reported', () {
+        for (final text in [
+          'Read product barcodes so they can be shared with store staff as '
+              'pictures.',
+          'Take pictures and attach them to your posts in this group.',
+          'The scanner works with barcodes on shelf labels and receipts.',
+        ]) {
+          expect(check(camera, text), [
+            isFinding(message: contains('gives no example')),
+          ], reason: text);
+        }
+      });
+    });
+
     test('passes a string that names a feature and gives an example', () {
       expect(
         check(
@@ -503,21 +703,30 @@ void main() {
         const text =
             'Aplikasi ini tidak memakai sensor gerak; pustaka panggilan '
             'video di dalamnya merujuk API tersebut.';
-        expect(check('NSMotionUsageDescription', text), [
-          isFinding(severity: Severity.warning),
-        ]);
-        expect(
-          check(
-            'NSMotionUsageDescription',
-            text,
-            options: {
-              'linked_only': {
-                'NSMotionUsageDescription': 'Referenced by the calling SDK.',
-              },
-            },
+        // An English string that is not worded as "not used" shows that the
+        // option, not the language, is what lets a string pass.
+        for (final (text, without) in [
+          (text, isEmpty),
+          (
+            'Motion sensors stay off in this app; a calling SDK we ship '
+                'has code for them.',
+            [isFinding(severity: Severity.warning)],
           ),
-          isEmpty,
-        );
+        ]) {
+          expect(check('NSMotionUsageDescription', text), without);
+          expect(
+            check(
+              'NSMotionUsageDescription',
+              text,
+              options: {
+                'linked_only': {
+                  'NSMotionUsageDescription': 'Referenced by the calling SDK.',
+                },
+              },
+            ),
+            isEmpty,
+          );
+        }
       });
 
       test('validates linked_only and extra_unused_markers', () {

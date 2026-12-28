@@ -71,6 +71,10 @@ class PreflightReport {
         findings.any((f) => f.severity.meets(threshold));
   }
 
+  /// The exit code the command line ends with for this report: 1 when it
+  /// [failed], else 0.
+  int get exitCode => failed ? 1 : 0;
+
   /// The rule with [id], whether it ran or was disabled.
   Rule? ruleById(String id) {
     for (final r in [...rules, ...disabled.map((d) => d.rule)]) {

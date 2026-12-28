@@ -162,6 +162,22 @@ void main() {
       expect(result.out, contains('lib/l10n/app_en.arb'));
     });
 
+    test('a non-UTF-8 or linked Kotlin source is not worth a finding', () {
+      final root = writeProject({'other/Outside.kt': 'class Outside'});
+      final src = p.join(root, 'android', 'app', 'src', 'main', 'kotlin');
+      File(p.join(src, 'Main.kt'))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([0x2f, 0x2f, 0xe9, 0x0a]);
+      Link(
+        p.join(src, 'Linked.kt'),
+      ).createSync(p.join(root, 'other', 'Outside.kt'));
+      final project = loadProject(root, environment: const {});
+      expect(project.problems, isEmpty);
+      expect(project.androidSources.map((f) => f.path), [
+        'android/app/src/main/kotlin/Main.kt',
+      ]);
+    });
+
     test('a non-UTF-8 package_config.json', () {
       final root = writeProject({});
       File(p.join(root, '.dart_tool', 'package_config.json'))
@@ -303,6 +319,129 @@ void main() {
         expect(result.out, contains('targetSdk'), reason: format);
         expect(result.out, isNot(contains(sdk)), reason: format);
       }
+    });
+  });
+
+  // How the runner finds a command in a log line, from actions/runner
+  // src/Runner.Common/ActionCommand.cs: `TryParseV2` wants `::name ...::`
+  // after leading whitespace, `TryParse` finds `##[name ...]` anywhere. Lines
+  // end at \r or \n, and .NET also trims U+0085.
+  final commands = RegExp(
+    r'(?:^|[\r\n])[\s\u0085]*::[^\r\n]*::|##\[[^\r\n]*\]',
+  );
+
+  group('quoted text cannot run a workflow command', () {
+    const payloads = [
+      'Scan ##[error]fake',
+      'Scan ###[add-mask]fake',
+      'Scan `##[warning file=a.dart;line=1]fake`',
+      'Scan\n::error::fake',
+      'Scan\n \u0085 ::stop-commands::fake',
+    ];
+
+    for (final (i, payload) in payloads.indexed) {
+      final yamlText = jsonEncode(payload);
+      final files = {
+        'ios/Runner/Info.plist': infoPlist(
+          '<key>NSCameraUsageDescription</key>\n<string>$payload</string>',
+        ),
+        'android/app/src/main/AndroidManifest.xml':
+            '<manifest><application/></manifest>',
+        'storehound.yaml':
+            'checks:\n'
+            '  pinned:\n'
+            '    file: info_plist\n'
+            '    key: NSCameraUsageDescription\n'
+            '    equals: $yamlText\n'
+            '    severity: warning\n'
+            '    reason: $yamlText\n'
+            '  other:\n'
+            '    file: info_plist\n'
+            '    key: NSCameraUsageDescription\n'
+            '    equals: other\n'
+            '    reason: $yamlText\n'
+            'ignore:\n'
+            '  - rule: push-entitlement\n'
+            '    match: $yamlText\n'
+            '    reason: $yamlText\n',
+      };
+
+      for (final args in [
+        ['--format', 'text'],
+        ['--format', 'markdown'],
+        ['--format', 'json'],
+        ['--format', 'sarif'],
+        ['--list-rules'],
+        ['--explain', 'check:other'],
+      ]) {
+        test('payload $i, ${args.join(' ')}', () {
+          final result = _run([
+            ...args,
+            writeProject({...files}),
+          ]);
+          expect(result.out, contains('fake'));
+          expect(commands.allMatches(result.out).map((m) => m[0]), isEmpty);
+        });
+      }
+
+      test('payload $i, --format github has only its own commands', () {
+        final out = _run([
+          '--format',
+          'github',
+          writeProject({...files}),
+        ]).out;
+        expect(out, isNot(contains('##[')));
+        for (final line in out.trimRight().split(RegExp(r'[\r\n]'))) {
+          expect(line, matches(RegExp('^::(error|warning|notice) ')));
+        }
+      });
+
+      test('payload $i in an error message', () {
+        final result = _run([
+          writeProject({'storehound.yaml': '$yamlText: 1\n'}),
+        ]);
+        expect(result.code, ExitCodes.usage);
+        expect(commands.allMatches(result.err).map((m) => m[0]), isEmpty);
+        final missing = _run([payload]);
+        expect(missing.code, ExitCodes.usage);
+        expect(commands.allMatches(missing.err).map((m) => m[0]), isEmpty);
+      });
+    }
+
+    test('a file name is quoted text too', () {
+      final root = writeProject({
+        'lib/l10n/##[error]x_en.arb': 'not json',
+        'ios/ExportOptions\n::error::x.plist': 'not a plist',
+      });
+      for (final format in ['text', 'markdown', 'json', 'sarif']) {
+        final out = _run(['--format', format, root]).out;
+        expect(out, contains('ExportOptions'), reason: format);
+        expect(
+          commands.allMatches(out).map((m) => m[0]),
+          isEmpty,
+          reason: format,
+        );
+      }
+    });
+
+    test('JSON and SARIF still decode to the original text', () {
+      const text = 'Scan ##[error]x ###[y] ##';
+      final root = writeProject({
+        'ios/Runner/Info.plist': infoPlist(
+          '<key>NSCameraUsageDescription</key>\n<string>$text</string>',
+        ),
+      });
+      final json = jsonDecode(_run(['--format', 'json', root]).out) as Map;
+      expect(
+        (json['findings'] as List).map((f) => (f as Map)['message']),
+        contains(contains('"$text"')),
+      );
+      final sarif = jsonDecode(_run(['--sarif', root]).out) as Map;
+      final results = ((sarif['runs'] as List).single as Map)['results'];
+      expect(
+        (results as List).map((r) => ((r as Map)['message'] as Map)['text']),
+        contains(contains('"$text"')),
+      );
     });
   });
 

@@ -21,9 +21,15 @@ storehound [options] [project-dir]
 ```
 
 **Exit codes:** `0` no finding at or above `--fail-on`; `1` at least one;
-`2` usage error (including an unknown `--explain` rule, a bad `--today`, or an
-`--output` file that cannot be written), invalid configuration, or not a
-Flutter project (no `pubspec.yaml`, `ios/` or `android/`).
+`2` could not check: a usage error (including an unknown `--explain` rule, a
+bad `--today`, or an `--output` file that cannot be written), an invalid or
+unreadable configuration file, or a project directory that is missing, cannot
+be opened, or is not a Flutter project (no `pubspec.yaml`, `ios/` or
+`android/`). The reason is on stderr and no report is written.
+
+One file or folder in the project that cannot be read does not stop the run.
+It is an [`unreadable-file`](rules.md) error, so the exit code is `1` unless
+`--fail-on never` is set.
 
 Finding locations in every output format are relative to the working
 directory when the project is inside it (otherwise to the project root), so in
@@ -193,6 +199,26 @@ code 2.
 
 The privacy manifest and entitlements are not supported yet.
 
+## JSON report
+
+`--format json` prints one object. A script usually needs these fields:
+
+| Field | Meaning |
+|---|---|
+| `schemaVersion` | `1` |
+| `tool` | `name` and `version` of the tool that wrote the report |
+| `exitCode` | The exit code of the run, `0` or `1`, with `--fail-on` applied |
+| `summary` | The number of findings per severity, and of `suppressed` ones |
+| `findings` | A list of `id`, `severity`, `message`, `path` and `line`; the last two can be `null` |
+
+`id` is the rule id, such as `purpose-string-missing` or `check:<name>`.
+`rule` holds the same value and stays for scripts that already read it.
+
+`schemaVersion` is raised when a field is removed, renamed or changes meaning.
+New fields can appear without that, so ignore fields you do not know.
+
+With exit code `2` there is no JSON: the reason is on stderr.
+
 ## Use it as a library
 
 ```dart
@@ -224,5 +250,5 @@ The library has the same layers as the source tree:
 yourself to check a project that is not on disk, or to test a rule without
 fixture files.
 
-`renderJson` has a stable schema (`schemaVersion: 1`). `Rule` is the
+`renderJson` returns the [JSON report](#json-report). `Rule` is the
 extension point; see [CONTRIBUTING.md](https://github.com/saimskywalker/storehound/blob/main/CONTRIBUTING.md).

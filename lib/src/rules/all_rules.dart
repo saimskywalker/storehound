@@ -22,4 +22,5 @@ const List<Rule> builtInRules = [
   AndroidPickerQueriesRule(),
   AndroidTargetSdkRule(),
   Android16KbPageSizeRule(),
+  AndroidEdgeToEdgeRule(),
 ];

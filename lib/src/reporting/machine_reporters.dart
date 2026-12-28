@@ -17,6 +17,7 @@ Map<String, Object?> _rule(Rule r) => {
 };
 
 Map<String, Object?> _finding(Finding f, String prefix) => {
+  'id': f.ruleId,
   'rule': f.ruleId,
   'severity': f.severity.name,
   'message': f.message,
@@ -26,22 +27,27 @@ Map<String, Object?> _finding(Finding f, String prefix) => {
 
 /// Renders the report as a stable JSON document (schema version 1).
 ///
+/// The version is raised when a field is removed, renamed or changes meaning.
+/// New fields can appear without that, so readers ignore keys they do not
+/// know. A finding's `rule` repeats its `id`.
+///
 /// Paths are relative to the working directory the tool ran in, like the
 /// text output, so they can be opened directly.
 String renderJson(PreflightReport report, {String pathPrefix = ''}) {
   final json = {
     'schemaVersion': 1,
     'tool': {'name': packageName, 'version': packageVersion},
-    // Relative, like every path in the report: an absolute path would put
-    // the user name and home directory into uploaded CI artifacts.
-    'projectRoot': pathPrefix.isEmpty ? '.' : pathPrefix,
-    'failOn': report.failOn?.name,
-    'failed': report.failed,
+    'exitCode': report.exitCode,
     'summary': {
       for (final s in Severity.values) s.name: report.count(s),
       'suppressed': report.suppressed.length,
     },
     'findings': [for (final f in report.findings) _finding(f, pathPrefix)],
+    // Relative, like every path in the report: an absolute path would put
+    // the user name and home directory into uploaded CI artifacts.
+    'projectRoot': pathPrefix.isEmpty ? '.' : pathPrefix,
+    'failOn': report.failOn?.name,
+    'failed': report.failed,
     'suppressed': [
       for (final s in report.suppressed)
         {..._finding(s.finding, pathPrefix), 'reason': s.entry.reason},
@@ -55,7 +61,9 @@ String renderJson(PreflightReport report, {String pathPrefix = ''}) {
     ],
     'rules': [for (final r in report.rules) _rule(r)],
   };
-  return const JsonEncoder.withIndent('  ').convert(json);
+  return escapeWorkflowCommandsInJson(
+    const JsonEncoder.withIndent('  ').convert(json),
+  );
 }
 
 String _sarifLevel(Severity s) => switch (s) {
@@ -63,6 +71,12 @@ String _sarifLevel(Severity s) => switch (s) {
   Severity.warning => 'warning',
   Severity.info => 'note',
 };
+
+/// The `/`-separated relative [path] as a URI reference (RFC 3986), which
+/// SARIF requires of `artifactLocation.uri`: each segment percent-encoded,
+/// so a `#`, `%` or space in a file name does not change what it points at.
+String _uriReference(String path) =>
+    path.split('/').map(Uri.encodeComponent).join('/');
 
 /// Renders the report as SARIF 2.1.0 for GitHub code scanning.
 ///
@@ -79,7 +93,9 @@ String renderSarif(PreflightReport report, {String pathPrefix = ''}) {
     final location = <String, Object?>{
       'physicalLocation': {
         'artifactLocation': {
-          'uri': displayPath(pathPrefix, f.path ?? 'pubspec.yaml'),
+          'uri': _uriReference(
+            displayPath(pathPrefix, f.path ?? 'pubspec.yaml'),
+          ),
           'uriBaseId': '%SRCROOT%',
         },
         if (f.line != null) 'region': {'startLine': f.line},
@@ -142,5 +158,7 @@ String renderSarif(PreflightReport report, {String pathPrefix = ''}) {
       },
     ],
   };
-  return const JsonEncoder.withIndent('  ').convert(sarif);
+  return escapeWorkflowCommandsInJson(
+    const JsonEncoder.withIndent('  ').convert(sarif),
+  );
 }
