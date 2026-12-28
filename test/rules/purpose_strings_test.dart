@@ -444,6 +444,35 @@ void main() {
       Map<String, Object?> options = const {},
     }) => runRule(rule, {info: infoPlist(key(name, value))}, options: options);
 
+    test('a string in another script is not judged by English wording', () {
+      const camera = 'NSCameraUsageDescription';
+      List<Finding> check(
+        String text, {
+        Map<String, Object?> options = const {},
+        List<String> plugins = const ['camera'],
+      }) => runRule(const PurposeStringQualityRule(), {
+        info: infoPlist(key(camera, text)),
+        'pubspec.lock': lockOf(plugins),
+      }, options: options);
+
+      const linkedOnly = {
+        'linked_only': {camera: 'The scanner SDK references the API.'},
+      };
+      const unused = 'このアプリはカメラを使用しません。SDKが参照しています。';
+      expect(check('商品のバーコードを読み取ります。例えば棚札のコードです。'), isEmpty);
+      expect(check('Камера считывает штрихкоды, например на полке.'), isEmpty);
+      expect(check(unused, options: linkedOnly, plugins: []), isEmpty);
+      expect(check(unused, options: linkedOnly), [
+        isFinding(message: contains('camera is linked')),
+      ]);
+      expect(check('TODO カメラ'), [
+        isFinding(message: contains('is a placeholder')),
+      ]);
+      expect(check('Camera access'), [
+        isFinding(message: contains('only restates the permission')),
+      ]);
+    });
+
     test('passes a string that names a feature and gives an example', () {
       expect(
         check(

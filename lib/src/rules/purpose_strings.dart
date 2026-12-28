@@ -331,6 +331,8 @@ class PurposeStringQualityRule extends Rule {
     r'\b(todo|fixme|tbd|lorem|placeholder|usage description)\b',
     caseSensitive: false,
   );
+  static final _latinLetter = RegExp(r'\p{Script=Latin}', unicode: true);
+  static final _letter = RegExp(r'\p{L}', unicode: true);
   static final _camel = RegExp('[A-Z][a-z]+');
 
   /// Words that describe [key]'s permission itself.
@@ -343,6 +345,14 @@ class PurposeStringQualityRule extends Rule {
         )
         .map((m) => m.group(0)!.toLowerCase());
     return {...?permissionVocabulary[key], ...derived};
+  }
+
+  /// Whether most letters of [text] are from a script the English word lists
+  /// say nothing about, such as Japanese or Cyrillic.
+  static bool _otherScript(String text) {
+    final letters = text.replaceAll(_variable, '');
+    return _latinLetter.allMatches(letters).length * 2 <
+        _letter.allMatches(letters).length;
   }
 
   /// The words of [text] that say something beyond the permission itself.
@@ -422,12 +432,14 @@ class PurposeStringQualityRule extends Rule {
       }
       final lower = text.toLowerCase().replaceAll('’', "'");
       final declared = linkedOnly.containsKey(key);
+      final otherScript = _otherScript(text);
+      if (otherScript && !declared) continue;
       final saysUnused =
           _unused.hasMatch(lower) || unusedMarkers.any(lower.contains);
       final givesReason = _keyReason.hasMatch(lower);
       final givesExample = markers.any(lower.contains);
       final content = contentWords(text, key, appNameWords);
-      if (content.length < 2) {
+      if (!otherScript && content.length < 2) {
         yield finding(
           declared || saysUnused
               ? '`$key` is too short for a key the app does not use; say '

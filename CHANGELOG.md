@@ -55,6 +55,10 @@ The command line, the rule ids and the `storehound.yaml` keys are unchanged. See
   256 levels).
 - `--today` and `deadlines[].from` accept only real `YYYY-MM-DD` dates;
   `2026-13-45` was rolled over to a date in 2027.
+- `purpose-string-quality` no longer reports a purpose string in a script
+  other than Latin (Japanese, Cyrillic, Arabic, ...) as an error. Its word
+  lists are English, so every such string "only restated the permission", even
+  one listed under `linked_only`.
 - A YAML option that uses aliases to expand to more than 10,000 values is a
   configuration error instead of using gigabytes of memory.
 - A project folder whose name starts with `..` (like `..apps`) keeps its
