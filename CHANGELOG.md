@@ -94,6 +94,8 @@ The flags, the rule ids and the `storehound.yaml` keys are unchanged. See "Upgra
   configuration error instead of using gigabytes of memory.
 - A project folder whose name starts with `..` (like `..apps`) keeps its
   path prefix in reports.
+- SARIF locations are percent-encoded, as the format requires. A space, `#`,
+  `%` or non-ASCII character in a path could make code scanning miss the file.
 
 ### Security and privacy
 

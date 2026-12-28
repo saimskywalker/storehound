@@ -72,6 +72,12 @@ String _sarifLevel(Severity s) => switch (s) {
   Severity.info => 'note',
 };
 
+/// The `/`-separated relative [path] as a URI reference (RFC 3986), which
+/// SARIF requires of `artifactLocation.uri`: each segment percent-encoded,
+/// so a `#`, `%` or space in a file name does not change what it points at.
+String _uriReference(String path) =>
+    path.split('/').map(Uri.encodeComponent).join('/');
+
 /// Renders the report as SARIF 2.1.0 for GitHub code scanning.
 ///
 /// Artifact URIs are relative to `%SRCROOT%`, which is the working directory
@@ -87,7 +93,9 @@ String renderSarif(PreflightReport report, {String pathPrefix = ''}) {
     final location = <String, Object?>{
       'physicalLocation': {
         'artifactLocation': {
-          'uri': displayPath(pathPrefix, f.path ?? 'pubspec.yaml'),
+          'uri': _uriReference(
+            displayPath(pathPrefix, f.path ?? 'pubspec.yaml'),
+          ),
           'uriBaseId': '%SRCROOT%',
         },
         if (f.line != null) 'region': {'startLine': f.line},
