@@ -204,7 +204,9 @@ people you do not know:
 - **Offline.** No network requests, no telemetry, no update check. A test
   fails the build if code that opens a connection is added.
 - **Reads only inside the project**, plus the Flutter SDK source that sets
-  `flutter.targetSdkVersion`. It does not follow a symbolic link out of the
+  `flutter.targetSdkVersion` and, for a pub workspace member, the
+  [lock file and package graph](https://github.com/saimskywalker/storehound/blob/main/SECURITY.md)
+  of the workspace that lists it. It does not follow a symbolic link out of the
   project, and `paths:` cannot point outside it. It writes only the
   `--output` file.
 - **No private paths in reports.** Locations are project-relative; no home

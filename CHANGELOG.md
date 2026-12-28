@@ -30,7 +30,7 @@ The command line, the rule ids and the `storehound.yaml` keys are unchanged. See
   the system bar colour methods Android 15 deprecated, and says which Play
   Console notices come from the Flutter engine instead.
 - `Project.androidStyles` and `Project.androidSources`, which that rule reads,
-  and `Project.lockedVersions`.
+  `Project.lockedVersions` and `Project.linkedPackagesNote`.
 - `checkProject` runs the rules on a `Project` snapshot with no I/O, so a
   custom rule can be tested without fixture files. `runPreflight` is
   `loadProject` followed by `checkProject`.
@@ -56,6 +56,10 @@ The command line, the rule ids and the `storehound.yaml` keys are unchanged. See
   256 levels).
 - `--today` and `deadlines[].from` accept only real `YYYY-MM-DD` dates;
   `2026-13-45` was rolled over to a date in 2027.
+- A pub workspace member has no `pubspec.lock`, so plugins that other packages
+  pull in were missed without a word. They are now read from the workspace's
+  lock file and package graph, without the plugins of other members. When
+  `flutter pub get` has not run, a note on stderr says what was not checked.
 - `android-picker-queries` no longer reports `file_picker` when
   `pubspec.lock` has `android_file_picker` 2.1.2 or newer (`file_picker`
   13.3.1 and later), which declares the `OPEN_DOCUMENT` query itself.

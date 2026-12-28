@@ -15,6 +15,13 @@ Fixes land on the latest minor release only.
   `android/app/src` inside the project directory, and the Flutter SDK source
   that sets `flutter.targetSdkVersion`. It does not follow a symbolic link
   out of the project, and does not read special files or files over 8 MB.
+- One exception reads above the project. A pub workspace member
+  (`resolution: workspace`) has no `pubspec.lock` of its own, so storehound
+  looks at the `pubspec.yaml` files in the folders above, up to the first one
+  that is not a workspace member. If its `workspace:` list leads to this
+  project, it reads `pubspec.lock` and `.dart_tool/package_graph.json` next
+  to it; otherwise nothing more. Symbolic links are refused, and only package
+  names, versions and dependencies are used, never quoted from there.
 - It makes no network requests and sends no telemetry.
   `test/architecture_test.dart` fails if code that opens a connection is
   added.

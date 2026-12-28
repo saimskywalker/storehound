@@ -33,6 +33,15 @@ plugins are linked; checking their manifests and native code is planned in
 and
 [#17](https://github.com/saimskywalker/storehound/issues/17).
 
+**Pub workspaces?** Yes. A member (`resolution: workspace`) shares one
+`pubspec.lock` with the whole workspace, so storehound follows the member's own
+dependencies through `.dart_tool/package_graph.json`, and a plugin only another
+member uses is not reported. `flutter pub get` writes that file. Without it,
+storehound checks the packages in the member's own `pubspec.yaml` and prints a
+note on stderr that plugins pulled in by other packages were not checked, so in
+CI run `flutter pub get` first. Members listed with a glob are found when it
+uses `*`, `**` or `?`.
+
 **Flavors, app extensions, monorepos?** Each run checks one `Info.plist`, one
 privacy manifest and one `AndroidManifest.xml` (configurable under `paths`).
 Use `--project` for each app in a monorepo; checking every flavor and

@@ -8,6 +8,7 @@ import '../config/config.dart';
 import '../domain/finding.dart';
 import '../domain/rule.dart';
 import '../infrastructure/config_file.dart';
+import '../infrastructure/project_loader.dart';
 import '../reporting/ci_reporters.dart';
 import '../reporting/machine_reporters.dart';
 import '../reporting/paths.dart';
@@ -243,12 +244,9 @@ int runCli(
     }
   }
 
-  final report = runPreflight(
-    root,
-    config: config,
-    today: today,
-    environment: env,
-  );
+  final project = loadProject(root, paths: config.paths, environment: env);
+  if (project.linkedPackagesNote case final note?) err('Note: $note');
+  final report = checkProject(project, config: config, today: today);
 
   final relative = p.relative(root, from: cwd);
   // Locations are shown relative to the working directory only when the

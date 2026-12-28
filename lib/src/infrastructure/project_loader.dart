@@ -7,6 +7,7 @@ import 'package:yaml/yaml.dart';
 import '../domain/project.dart';
 import '../parsing/plist.dart';
 import '../parsing/xml_tree.dart';
+import 'workspace.dart';
 
 /// Directories never searched: build output, dependency caches, VCS data.
 const _skippedDirs = {
@@ -35,7 +36,9 @@ const maxFileBytes = 8 * 1024 * 1024;
 /// Reads the Flutter project rooted at [rootPath] from disk.
 ///
 /// Only regular files inside the project root are read, plus the Flutter SDK
-/// source that sets `flutter.targetSdkVersion`. A symbolic link that leads
+/// source that sets `flutter.targetSdkVersion` and, for a pub workspace
+/// member without a lock file of its own, `pubspec.yaml`, `pubspec.lock` and
+/// `.dart_tool/package_graph.json` of the workspace root that lists it. A symbolic link that leads
 /// outside the project, a file that is not a regular file, and a file over
 /// [maxFileBytes] are recorded as a [FileProblem] and not read. A path set
 /// under `paths:` that does not exist is a [FileProblem] too, so a typo
@@ -74,6 +77,11 @@ class _ProjectReader {
     _requireConfigured(paths);
     final pubspec = _yaml('pubspec.yaml');
     final lock = _lock();
+    // `pub get` in a workspace deletes the members' own lock files, so one
+    // that exists means this project is resolved on its own.
+    final workspace = lock == null && pubspec?['resolution'] == 'workspace'
+        ? readWorkspacePackages(realRoot, pubspec!, maxBytes: maxFileBytes)
+        : null;
 
     final infoPlistPath = paths.infoPlist ?? 'ios/Runner/Info.plist';
     final infoPlist = _plist(infoPlistPath);
@@ -123,8 +131,9 @@ class _ProjectReader {
       root: root,
       problems: List.unmodifiable(problems),
       pubspec: pubspec,
-      lockedPackages: lock?.kinds,
-      lockedVersions: lock?.versions ?? const {},
+      lockedPackages: lock?.kinds ?? workspace?.kinds,
+      lockedVersions: lock?.versions ?? workspace?.versions ?? const {},
+      linkedPackagesNote: workspace?.note,
       infoPlist: infoPlist,
       infoPlistPath: infoPlistPath,
       privacyManifest: privacyManifest,

@@ -130,6 +130,7 @@ class Project {
     this.pubspec,
     this.lockedPackages,
     this.lockedVersions = const {},
+    this.linkedPackagesNote,
     this.infoPlist,
     this.infoPlistPath = 'ios/Runner/Info.plist',
     this.privacyManifest,
@@ -162,10 +163,16 @@ class Project {
   final YamlMap? pubspec;
 
   /// Packages from `pubspec.lock`, when present: name to how it was pulled in.
+  /// For a pub workspace member, only the packages that member uses.
   final Map<String, DependencyKind>? lockedPackages;
 
   /// Versions from `pubspec.lock`, by package name.
   final Map<String, String> lockedVersions;
+
+  /// Why [linkedPackages] may miss packages other packages pull in, for a
+  /// person to read; `null` when it is not known to be incomplete. Set for a
+  /// pub workspace member whose workspace could not be read.
+  final String? linkedPackagesNote;
 
   /// `ios/Runner/Info.plist`.
   final PlistFile? infoPlist;
