@@ -11,10 +11,10 @@ Fixes land on the latest minor release only.
 
 ## What storehound does with your project
 
-- It reads store-facing files inside the project directory, and the Flutter
-  SDK source that sets `flutter.targetSdkVersion`. It does not follow a
-  symbolic link out of the project, and does not read special files or files
-  over 8 MB.
+- It reads store-facing files and the Kotlin and Java files in
+  `android/app/src` inside the project directory, and the Flutter SDK source
+  that sets `flutter.targetSdkVersion`. It does not follow a symbolic link
+  out of the project, and does not read special files or files over 8 MB.
 - It makes no network requests and sends no telemetry.
   `test/architecture_test.dart` fails if code that opens a connection is
   added.
