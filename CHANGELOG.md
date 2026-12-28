@@ -67,6 +67,10 @@ The command line, the rule ids and the `storehound.yaml` keys are unchanged. See
   other than Latin (Japanese, Cyrillic, Arabic, ...) as an error. Its word
   lists are English, so every such string "only restated the permission", even
   one listed under `linked_only`.
+- `purpose-string-quality` looks for an example ("for example", "such as") only
+  in text it recognises as English, or when `extra_example_markers` is set. A
+  good string in Indonesian, Spanish or German no longer "gives no example".
+  In other languages a string with few but long words is not too short.
 - A YAML option that uses aliases to expand to more than 10,000 values is a
   configuration error instead of using gigabytes of memory.
 - A project folder whose name starts with `..` (like `..apps`) keeps its

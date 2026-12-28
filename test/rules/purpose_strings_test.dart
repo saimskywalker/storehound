@@ -473,6 +473,102 @@ void main() {
       ]);
     });
 
+    group('a language the English word lists do not cover', () {
+      const camera = 'NSCameraUsageDescription';
+      for (final (language, good, bad) in [
+        (
+          'Indonesian',
+          'Kamera memindai kode batang produk di katalog, misalnya kode pada '
+              'label rak di toko kami.',
+          'Kamera diperlukan aplikasi.',
+        ),
+        (
+          'Spanish',
+          'La cámara escanea los códigos de barras del catálogo, por ejemplo '
+              'el de la etiqueta de un estante.',
+          'Acceso a la cámara necesario.',
+        ),
+        (
+          'French',
+          "L'appareil photo scanne les codes-barres du catalogue, par exemple "
+              "celui d'une étiquette en rayon.",
+          "Accès à l'appareil photo requis.",
+        ),
+        (
+          'German',
+          'Die Kamera scannt Barcodes im Katalog, zum Beispiel den Code auf '
+              'einem Regaletikett in unserem Laden.',
+          'Kamerazugriff wird benötigt.',
+        ),
+      ]) {
+        test('$language: a good string passes, a bare one does not', () {
+          expect(check(camera, good), isEmpty);
+          expect(check(camera, bad), [
+            isFinding(
+              severity: Severity.warning,
+              message: allOf(
+                contains('too short to name a feature'),
+                isNot(contains('gives no example')),
+              ),
+            ),
+          ]);
+        });
+      }
+
+      test('few long words are not too short', () {
+        expect(
+          check(
+            camera,
+            'Ürün barkodlarını taramak için kullanılır, örneğin raf '
+            'etiketlerini.',
+          ),
+          isEmpty,
+        );
+        expect(
+          check(
+            camera,
+            'Tuotteiden viivakoodien skannaamiseen, esimerkiksi '
+            'hyllynreunalapuista.',
+          ),
+          isEmpty,
+        );
+      });
+
+      test('one word is an error in any language', () {
+        expect(check(camera, 'Kamera'), [isFinding(severity: Severity.error)]);
+      });
+
+      test('configured markers ask for an example in that language', () {
+        const options = {
+          'extra_example_markers': ['misalnya'],
+        };
+        const text =
+            'Kamera memindai kode batang produk di katalog toko kami setiap '
+            'hari';
+        expect(check(camera, text), isEmpty);
+        expect(check(camera, text, options: options), [
+          isFinding(message: contains('gives no example')),
+        ]);
+        expect(
+          check(camera, '$text, misalnya label rak.', options: options),
+          isEmpty,
+        );
+      });
+
+      test('English without an example is still reported', () {
+        for (final text in [
+          'Read product barcodes so they can be shared with store staff as '
+              'pictures.',
+          'Take pictures and attach them to your posts in this group.',
+          'The scanner works with barcodes on shelf labels and receipts.',
+        ]) {
+          expect(check(camera, text), [
+            isFinding(message: contains('gives no example')),
+          ], reason: text);
+        }
+      });
+    });
+
     test('passes a string that names a feature and gives an example', () {
       expect(
         check(
@@ -607,21 +703,30 @@ void main() {
         const text =
             'Aplikasi ini tidak memakai sensor gerak; pustaka panggilan '
             'video di dalamnya merujuk API tersebut.';
-        expect(check('NSMotionUsageDescription', text), [
-          isFinding(severity: Severity.warning),
-        ]);
-        expect(
-          check(
-            'NSMotionUsageDescription',
-            text,
-            options: {
-              'linked_only': {
-                'NSMotionUsageDescription': 'Referenced by the calling SDK.',
-              },
-            },
+        // An English string that is not worded as "not used" shows that the
+        // option, not the language, is what lets a string pass.
+        for (final (text, without) in [
+          (text, isEmpty),
+          (
+            'Motion sensors stay off in this app; a calling SDK we ship '
+                'has code for them.',
+            [isFinding(severity: Severity.warning)],
           ),
-          isEmpty,
-        );
+        ]) {
+          expect(check('NSMotionUsageDescription', text), without);
+          expect(
+            check(
+              'NSMotionUsageDescription',
+              text,
+              options: {
+                'linked_only': {
+                  'NSMotionUsageDescription': 'Referenced by the calling SDK.',
+                },
+              },
+            ),
+            isEmpty,
+          );
+        }
       });
 
       test('validates linked_only and extra_unused_markers', () {
